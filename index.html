@@ -201,7 +201,7 @@ body.giocatore #v-giocatore{display:block}
     <div class="righe-conta" id="gConta"></div>
     <button class="primario grida" id="gGrida">GRIDA AMBO!</button>
     <div class="reazioni" id="gReazioni"><button>😂</button><button>🎄</button><button>😱</button><button>🔥</button><button>👏</button><button>🎅</button></div>
-    <p class="nota" style="text-align:center">Tocca i numeri usciti per segnarli: nessuno lo fa per te!<br>Grida il premio prima degli altri… ma se sbagli c'è la penitenza 😈</p>
+    <p class="nota" style="text-align:center">Tocca i numeri usciti per segnarli: nessuno lo fa per te!<br>Grida il premio prima degli altri… ma controlla bene prima di gridare!</p>
     <button class="esci" id="gEsci">Esci dalla stanza</button>
   </div>
 </section>
@@ -400,8 +400,8 @@ function eventoHost(e){
       festa(pn.toUpperCase()+"!",e.nome+(e.esito==="pari"?" (pari merito)":""),false,e.premio==="tombola"?15000:7000);
       parla(pn+" per "+e.nome+"!");
     }else if(e.esito==="falso"){
-      festa("Falso allarme!",e.nome+" ha gridato "+pn.toLowerCase()+"… ma non ce l'ha!\nPenitenza: "+e.testo,true,10000);
-      parla("Falso allarme! "+e.nome+", penitenza: "+e.testo);
+      festa("Falso allarme!",e.nome+" ha gridato "+pn.toLowerCase()+"… ma non ce l'ha!",true,7000);
+      parla("Falso allarme! "+e.nome+" non ha "+pn.toLowerCase());
     }
   }
 }
@@ -633,13 +633,13 @@ async function grida(){
   if(error)return toast("Problema di connessione, riprova!");
   if(data.esito==="vinto")festa(data.premio.toUpperCase()+"!","Bravissimo, l'hai fatto tu! 🏆",false,6000);
   else if(data.esito==="pari")festa(data.premio.toUpperCase()+"!","Pari merito! 🏆",false,6000);
-  else if(data.esito==="falso")festa("Falso allarme! 😈","Non hai "+data.premio.toLowerCase()+"…\nPenitenza: "+data.testo,true,9000);
+  else if(data.esito==="falso")festa("Falso allarme! 😅","Non hai ancora "+data.premio.toLowerCase()+"… controlla bene la cartella!",true,6000);
 }
 function eventoGiocatore(e){
   if(!io||e.nome===io.nome&&e.tipo==="dichiara")return; // il proprio esito lo mostra grida()
   const pn=NOME_PREMIO[e.premio]||e.premio;
   if(e.tipo==="dichiara"&&(e.esito==="vinto"||e.esito==="pari"))toast("🏆 "+e.nome+" ha fatto "+pn.toUpperCase()+"!",5000);
-  else if(e.tipo==="dichiara"&&e.esito==="falso")toast("😈 Falso allarme di "+e.nome+"! Penitenza: "+e.testo,7000);
+  else if(e.tipo==="dichiara"&&e.esito==="falso")toast("😅 Falso allarme di "+e.nome+"!",5000);
   else if(e.tipo==="reazione")volante(e.testo,e.nome);
   else if(e.tipo==="nuova"){toast("🎄 Nuova partita! Si ricomincia",5000)}
 }
