@@ -115,6 +115,54 @@ body.giocatore #v-giocatore{display:block}
 .reazioni{display:flex;justify-content:space-between;gap:6px;margin-top:14px}
 .reazioni button{flex:1;font-size:28px;padding:8px 0;background:rgba(255,255,255,.08)}
 .esci{display:block;margin:18px auto 0;background:transparent;opacity:.6;font-size:13px}
+/* barra stanza in alto */
+.barra{display:flex;align-items:center;gap:10px;font-size:15px}
+.barra b{font:700 22px Georgia,serif;letter-spacing:4px;color:var(--oro)}
+/* quiz (computer) */
+.q-centro{max-width:1100px;margin:0 auto}
+.q-testo{font:700 clamp(28px,4vw,50px)/1.2 Georgia,serif;text-align:center;margin:10px 0 24px}
+.q-info{display:flex;justify-content:space-between;align-items:center;font-size:18px;margin-bottom:6px}
+.q-timer{width:90px;height:90px;border-radius:50%;border:5px solid var(--oro);display:grid;place-items:center;font:700 40px Georgia,serif}
+.liv{display:inline-block;padding:3px 12px;border-radius:20px;font-size:15px;font-weight:700}
+.liv.facile{background:#2e8b57}.liv.difficile{background:var(--rosso)}
+.q-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.q-risp{position:relative;border-radius:14px;padding:22px 20px;font-size:clamp(18px,2.4vw,30px);font-weight:600;display:flex;align-items:center;gap:14px;overflow:hidden;min-height:90px;color:#fff}
+.q-risp .sim{font-size:1.2em}
+.q-risp .bar{position:absolute;left:0;bottom:0;height:8px;background:rgba(255,255,255,.75);transition:width .8s}
+.q-risp .num{margin-left:auto;font-family:Georgia,serif}
+.q-risp.spenta{opacity:.3}
+.q-risp.giusta{outline:5px solid #fff}
+.c0{background:#b3202a}.c1{background:#c08a1e}.c2{background:#2a5db3}.c3{background:#2e8b57}
+.classifica{list-style:none;padding:0;margin:0;font-size:20px}
+.classifica li{display:flex;gap:12px;padding:8px 12px;border-radius:10px}
+.classifica li:nth-child(odd){background:rgba(255,255,255,.05)}
+.classifica .pos{width:34px;font-family:Georgia,serif;color:var(--oro);font-weight:700}
+.classifica .n{flex:1}
+.classifica .piu{color:#9fe0a8;font-size:15px;align-self:center}
+.podio{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin:20px 0}
+.podio div{background:var(--verde2);border-radius:12px 12px 0 0;width:190px;text-align:center;padding:14px 8px;font-size:20px}
+.podio .p1{height:230px;background:var(--oro);color:var(--verde)}.podio .p2{height:170px}.podio .p3{height:130px}
+.podio b{display:block;font:700 40px Georgia,serif}
+.q-due{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;align-items:start}
+@media(max-width:900px){.q-due{grid-template-columns:1fr}}
+.dom{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px;background:rgba(255,255,255,.05);margin-bottom:8px}
+.dom .t{flex:1}
+.dom small{display:block;opacity:.75;margin-top:4px}
+.dom button{padding:4px 10px;background:transparent;opacity:.6}
+.form-dom{display:grid;gap:8px}
+.form-dom input,.form-dom select{font:inherit;padding:9px;border-radius:8px;border:0}
+.form-dom .ris{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center}
+.lista-dom{max-height:60vh;overflow:auto;padding-right:4px}
+/* quiz (telefono) */
+#gQ .q-testo{font-size:22px;margin:6px 0 14px}
+#gQ .q-grid{grid-template-columns:1fr;gap:10px}
+#gQ button.q-risp{min-height:64px;padding:14px;font-size:19px;cursor:pointer;border:0;width:100%;text-align:left;font-family:inherit}
+#gQ .q-risp.scelta{outline:4px solid #fff}
+.tempo{height:8px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden;margin-bottom:12px}
+.tempo div{height:100%;background:var(--oro);width:100%}
+.esito{text-align:center;padding:24px 10px}
+.esito .grande{font:700 42px Georgia,serif;color:var(--oro)}
+.esito p{font-size:19px}
 @media print{
   body{background:#fff;color:#000}
   #neve,header,.controlli,.festa,.nota,.toasts{display:none!important}
@@ -130,8 +178,10 @@ body.giocatore #v-giocatore{display:block}
 <canvas id="neve"></canvas>
 <header>
   <h1>🎄 Tombola di Natale</h1>
+  <div class="barra" id="barra"></div>
   <nav>
-    <button class="tab attiva" data-vista="gioco">Gioco</button>
+    <button class="tab attiva" data-vista="gioco">🎱 Tombola</button>
+    <button class="tab" data-vista="quiz">❓ Quiz</button>
     <button class="tab" data-vista="cartelle">Cartelle di carta</button>
   </nav>
 </header>
@@ -183,6 +233,8 @@ body.giocatore #v-giocatore{display:block}
     </div>
     <div class="griglia-cartelle" id="cartelle"></div>
   </section>
+
+  <section class="vista" id="v-quiz"><div class="q-centro" id="quizBox"></div></section>
 </main>
 
 <section id="v-giocatore">
@@ -195,13 +247,16 @@ body.giocatore #v-giocatore{display:block}
   </div>
   <div id="gGioco" style="display:none">
     <div class="chi-sono" id="gChi"></div>
-    <div class="mini"><div class="palla vuota" id="gPalla">?</div><div class="testo" id="gSmorfia">Aspetta il primo numero…</div></div>
-    <div class="ultimi" id="gUltimi"></div>
-    <div class="cartella" id="gCartella" style="margin-top:10px"></div>
-    <div class="righe-conta" id="gConta"></div>
-    <button class="primario grida" id="gGrida">GRIDA AMBO!</button>
+    <div id="gT">
+      <div class="mini"><div class="palla vuota" id="gPalla">?</div><div class="testo" id="gSmorfia">Aspetta il primo numero…</div></div>
+      <div class="ultimi" id="gUltimi"></div>
+      <div class="cartella" id="gCartella" style="margin-top:10px"></div>
+      <div class="righe-conta" id="gConta"></div>
+      <button class="primario grida" id="gGrida">GRIDA AMBO!</button>
+      <p class="nota" style="text-align:center">Tocca i numeri usciti per segnarli: nessuno lo fa per te!<br>Grida il premio prima degli altri… ma controlla bene prima di gridare!</p>
+    </div>
+    <div id="gQ" style="display:none"></div>
     <div class="reazioni" id="gReazioni"><button>😂</button><button>🎄</button><button>😱</button><button>🔥</button><button>👏</button><button>🎅</button></div>
-    <p class="nota" style="text-align:center">Tocca i numeri usciti per segnarli: nessuno lo fa per te!<br>Grida il premio prima degli altri… ma controlla bene prima di gridare!</p>
     <button class="esci" id="gEsci">Esci dalla stanza</button>
   </div>
 </section>
@@ -358,17 +413,18 @@ async function creaStanza(){
 }
 function chiudiStanza(){
   if(!confirm("Chiudere la stanza? I telefoni non riceveranno più i numeri."))return;
-  if(canaleHost)sb.removeChannel(canaleHost);canaleHost=null;
-  S.online=null;S.estratti=[];S.vinti={};G.clear();salva();render();
+  if(canaleHost)sb.removeChannel(canaleHost);canaleHost=null;clearInterval(timerQ);
+  S.online=null;S.estratti=[];S.vinti={};S.quiz.run=null;ST={gioco:"tombola",stato:{}};G.clear();salva();render();
 }
 async function ricaricaStanza(){
   if(!S.online)return;
-  const {data,error}=await sb.from("tombola_stanze").select("estratti,vinti").eq("codice",S.online.codice).maybeSingle();
+  const {data,error}=await sb.from("tombola_stanze").select("estratti,vinti,gioco,stato").eq("codice",S.online.codice).maybeSingle();
   if(error)return;
   if(!data){toast("La stanza non esiste più");S.online=null;salva();render();return}
-  S.estratti=data.estratti;S.vinti=data.vinti;salva();
-  const g=await sb.from("tombola_giocatori").select("id,nome,cartella,segnati").eq("codice",S.online.codice).order("creato");
+  S.estratti=data.estratti;S.vinti=data.vinti;ST={gioco:data.gioco,stato:data.stato};salva();
+  const g=await sb.from("tombola_giocatori").select("id,nome,cartella,segnati,punti").eq("codice",S.online.codice).order("creato");
   if(!g.error){G.clear();g.data.forEach(x=>G.set(x.id,x))}
+  await ricaricaRisposte();
   render();
 }
 async function collegaHost(){
@@ -379,18 +435,28 @@ async function collegaHost(){
   if(canaleHost)sb.removeChannel(canaleHost);
   canaleHost=sb.channel("host-"+cod)
     .on("postgres_changes",{event:"UPDATE",schema:"public",table:"tombola_stanze",filter:"codice=eq."+cod},pl=>{
+      const cambioTurno=pl.new.stato&&pl.new.stato.turno!==ST.stato.turno;
+      ST={gioco:pl.new.gioco,stato:pl.new.stato};
+      if(cambioTurno)RISP.clear();
       if(animando){inAttesa=pl.new;return}
       S.estratti=pl.new.estratti;S.vinti=pl.new.vinti;salva();render();
     })
     .on("postgres_changes",{event:"*",schema:"public",table:"tombola_giocatori",filter:"codice=eq."+cod},pl=>{
       if(pl.eventType==="DELETE")G.delete(pl.old.id);else G.set(pl.new.id,pl.new);
-      renderGiocatori();
+      aggiornaGiocatori();
     })
-    .on("postgres_changes",{event:"DELETE",schema:"public",table:"tombola_giocatori"},pl=>{if(G.delete(pl.old.id))renderGiocatori()})
+    .on("postgres_changes",{event:"DELETE",schema:"public",table:"tombola_giocatori"},pl=>{if(G.delete(pl.old.id))aggiornaGiocatori()})
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"tombola_risposte",filter:"codice=eq."+cod},pl=>{
+      if(pl.new.turno!==ST.stato.turno)return;
+      RISP.set(pl.new.giocatore,pl.new.scelta);
+      const el=$("qRisposte");if(el)el.textContent="Risposte: "+RISP.size+" / "+G.size;
+    })
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"tombola_eventi",filter:"codice=eq."+cod},pl=>eventoHost(pl.new))
     .subscribe();
-  render();
+  if(ST.gioco==="quiz"&&vistaAttiva()!=="quiz")document.querySelector('.tab[data-vista="quiz"]').click();
+  else render();
 }
+function aggiornaGiocatori(){renderGiocatori();renderBarra();if(vistaAttiva()==="quiz")renderQuiz(false)}
 function eventoHost(e){
   if(e.tipo==="entra")toast("👋 "+e.nome+" è entrato nella stanza");
   else if(e.tipo==="reazione")volante(e.testo,e.nome);
@@ -477,7 +543,8 @@ function renderCartelle(){
 }
 
 function render(){
-  renderStanza();
+  renderStanza();renderBarra();
+  if(vistaAttiva()==="quiz")renderQuiz(false);
   const ult=S.estratti[S.estratti.length-1];const usciti=new Set(S.estratti);
   for(let i=1;i<=90;i++)celle[i].className="cella"+(usciti.has(i)?" uscito":"")+(i===ult?" ultimo":"");
   const p=$("palla");
@@ -525,6 +592,7 @@ function avviaHost(){
   document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
     document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("attiva",x===b));
     document.querySelectorAll(".vista").forEach(v=>v.classList.toggle("attiva",v.id==="v-"+b.dataset.vista));
+    cambiaVista(b.dataset.vista);
   });
   document.addEventListener("keydown",e=>{
     if(e.target.tagName==="INPUT")return;
@@ -532,6 +600,208 @@ function avviaHost(){
   });
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.online)ricaricaStanza()});
   if(S.online)collegaHost();else render();
+}
+
+/* =====================================================================
+   QUIZ (computer)
+   ===================================================================== */
+const F=(t,...r)=>({d:"facile",t,r}),D=(t,...r)=>({d:"difficile",t,r}); // r[0] = risposta giusta
+const DOMANDE_BASE=[
+  F("Di che colore è il naso della renna Rudolph?","Rosso","Blu","Verde","Giallo"),
+  D("In quale città è nato il panettone, secondo la tradizione?","Milano","Verona","Torino","Napoli"),
+  F("Quale animale tira la slitta di Babbo Natale?","Le renne","I cavalli","I cani","Le mucche"),
+  D("Il pandoro è un dolce tipico di quale città?","Verona","Milano","Venezia","Bologna"),
+  F("Dove vive Babbo Natale?","Al Polo Nord","Al mare","Nel deserto","Sulla Luna"),
+  D("Chi realizzò il primo presepe vivente, a Greccio nel 1223?","San Francesco d'Assisi","Sant'Antonio da Padova","San Nicola","San Benedetto"),
+  F("Cosa si mette in cima all'albero di Natale?","La stella","Una scarpa","Una carota","Un pesce"),
+  D("In quale paese si trova Rovaniemi, il «villaggio di Babbo Natale»?","Finlandia","Norvegia","Svezia","Islanda"),
+  F("Con cosa si fa il naso del pupazzo di neve?","Una carota","Una banana","Un cucchiaio","Una mela"),
+  D("Come si chiamano i tre Re Magi?","Gaspare, Melchiorre e Baldassarre","Gaspare, Matteo e Luca","Melchiorre, Pietro e Paolo","Baldassarre, Giovanni e Marco"),
+  F("Come si chiamano gli aiutanti di Babbo Natale?","Gli elfi","I pirati","I cavalieri","I dinosauri"),
+  D("Chi ha scritto il canto «Tu scendi dalle stelle»?","Sant'Alfonso Maria de' Liguori","Giuseppe Verdi","Giacomo Puccini","Gioachino Rossini"),
+  F("Cosa porta la Befana ai bambini cattivi?","Il carbone","Le caramelle","Un cagnolino","Un libro"),
+  D("Che giorno si festeggia Santo Stefano?","26 dicembre","27 dicembre","28 dicembre","31 dicembre"),
+  F("In che mese è Natale?","Dicembre","Gennaio","Agosto","Marzo"),
+  D("Nella smorfia napoletana il 32 è un pesce che si mangia alla Vigilia: quale?","Il capitone","Il baccalà","Il salmone","Il polpo"),
+  F("Su cosa vola la Befana?","Su una scopa","Su un tappeto","Su una bicicletta","Su un aereo"),
+  D("Chi canta «All I Want for Christmas Is You»?","Mariah Carey","Whitney Houston","Céline Dion","Madonna"),
+  F("Da dove entra Babbo Natale nelle case?","Dal camino","Dalla cantina","Dal garage","Dalla finestra del bagno"),
+  D("Quale dolce napoletano di Natale è fatto di palline fritte col miele?","Gli struffoli","Le sfogliatelle","I cannoli","Le zeppole"),
+  F("Cosa si appende per la Befana, per trovarci i dolci?","La calza","Il cappello","La sciarpa","Il guanto"),
+  D("In quale film un bambino resta solo a casa a Natale e si difende dai ladri?","Mamma, ho perso l'aereo","Una poltrona per due","Il Grinch","Elf"),
+  F("Chi c'è nella capanna del presepe?","Gesù Bambino, Maria e Giuseppe","Un drago","Un robot","Un astronauta"),
+  D("Chi ha scritto «Canto di Natale», la storia di Ebenezer Scrooge?","Charles Dickens","Mark Twain","Lewis Carroll","Oscar Wilde"),
+  F("Il 24 dicembre, quanti giorni mancano a Natale?","1","5","10","0"),
+  D("In che anno è uscito il film «Una poltrona per due»?","1983","1990","1978","1995"),
+  F("Di che colore è il vestito di Babbo Natale?","Rosso e bianco","Viola","Arancione","Marrone"),
+  D("Con cosa si fa principalmente il torrone?","Miele, albume, zucchero e frutta secca","Cioccolato e panna","Farina e burro","Ricotta e canditi"),
+  F("In che giorno arriva la Befana?","6 gennaio","1 gennaio","25 dicembre","31 dicembre"),
+  D("Quale santo è all'origine della figura di Babbo Natale?","San Nicola","San Giuseppe","San Pietro","San Valentino")
+];
+const SIMBOLI=["▲","◆","●","■"];
+let ST={gioco:"tombola",stato:{}};
+const RISP=new Map();
+let timerQ=null,rivelando=false;
+if(!S.quiz)S.quiz={domande:null,durata:20,run:null};
+if(!S.quiz.domande)S.quiz.domande=DOMANDE_BASE.map(d=>({...d,r:[...d.r]}));
+
+function vistaAttiva(){const v=document.querySelector(".vista.attiva");return v?v.id.slice(2):"gioco"}
+async function impostaGioco(gioco,stato){
+  const {data,error}=await sb.rpc("tombola_imposta_gioco",{p_codice:S.online.codice,p_segreto:S.online.segreto,p_gioco:gioco,p_stato:stato});
+  if(error){toast("Errore di connessione");return null}
+  ST={gioco,stato:data};return data;
+}
+async function ricaricaRisposte(){
+  RISP.clear();
+  if(!S.online||ST.gioco!=="quiz"||!ST.stato.turno)return;
+  const {data}=await sb.from("tombola_risposte").select("giocatore,scelta").eq("codice",S.online.codice).eq("turno",ST.stato.turno);
+  (data||[]).forEach(r=>RISP.set(r.giocatore,r.scelta));
+}
+function classificaOrdinata(){return [...G.values()].sort((a,b)=>(b.punti||0)-(a.punti||0))}
+
+async function quizDomanda(i){
+  const d=S.quiz.domande[i];
+  const ordine=mescola([0,1,2,3]);
+  const turno=(ST.stato.turno||0)+1;
+  RISP.clear();
+  const st=await impostaGioco("quiz",{fase:"domanda",turno,indice:i,totale:S.quiz.domande.length,testo:d.t,risposte:ordine.map(k=>d.r[k]),livello:d.d,durata:S.quiz.durata});
+  if(!st)return;
+  S.quiz.run={i,turno,corr:String(ordine.indexOf(0)),t0:Date.now()};salva();
+  renderQuiz(true);avviaTimerQuiz();
+  parla(d.t);
+}
+function restoQuiz(){
+  const st=ST.stato;const t0=(S.quiz.run&&S.quiz.run.turno===st.turno&&S.quiz.run.t0)||st.inizio||Date.now();
+  return Math.max(0,Math.ceil(st.durata-(Date.now()-t0)/1000));
+}
+function avviaTimerQuiz(){
+  clearInterval(timerQ);
+  timerQ=setInterval(()=>{
+    if(ST.gioco!=="quiz"||ST.stato.fase!=="domanda"){clearInterval(timerQ);return}
+    const r=restoQuiz();const el=$("qTimer");if(el)el.textContent=r;
+    if(r<=0||(G.size>0&&RISP.size>=G.size))quizRivela();
+  },250);
+}
+async function quizRivela(){
+  if(rivelando||ST.stato.fase!=="domanda"||!S.quiz.run)return;
+  rivelando=true;clearInterval(timerQ);
+  const {data,error}=await sb.rpc("tombola_rivela",{p_codice:S.online.codice,p_segreto:S.online.segreto,p_turno:S.quiz.run.turno,p_corretta:S.quiz.run.corr});
+  rivelando=false;
+  if(error){toast("Errore di connessione: riprova «Mostra risposta»");return}
+  ST.stato=data;
+  const g=await sb.from("tombola_giocatori").select("id,nome,cartella,segnati,punti").eq("codice",S.online.codice);
+  if(!g.error){G.clear();g.data.forEach(x=>G.set(x.id,x))}
+  renderQuiz(true);
+  parla("La risposta giusta è: "+data.risposte[+data.corretta]);
+}
+async function quizFine(){
+  const st=await impostaGioco("quiz",{fase:"fine"});if(!st)return;
+  renderQuiz(true);
+  const cl=classificaOrdinata();
+  if(cl.length){festa("🏆 "+cl[0].nome+"!","vince il quiz con "+cl[0].punti+" punti",false,12000);parla("Ha vinto il quiz "+cl[0].nome+"!")}
+}
+async function quizRicomincia(){
+  if(!confirm("Ricominciare il quiz? I punti di tutti tornano a zero."))return;
+  await sb.rpc("tombola_azzera_punti",{p_codice:S.online.codice,p_segreto:S.online.segreto});
+  S.quiz.run=null;salva();
+  await impostaGioco("quiz",{fase:"attesa"});
+  await ricaricaStanza();
+}
+
+function htmlClassifica(guadagni,max){
+  const cl=classificaOrdinata().slice(0,max||99);
+  if(!cl.length)return '<p class="nota">Nessun giocatore nella stanza.</p>';
+  return '<ol class="classifica">'+cl.map((g,i)=>'<li><span class="pos">'+(i+1)+'°</span><span class="n">'+esc(g.nome)+'</span>'+(guadagni&&guadagni[g.id]?'<span class="piu">+'+guadagni[g.id]+'</span>':"")+"<b>"+(g.punti||0)+"</b></li>").join("")+"</ol>";
+}
+function renderQuiz(full){
+  const box=$("quizBox");
+  if(!S.online){
+    box.innerHTML='<div class="pannello" style="text-align:center;max-width:560px;margin:30px auto"><h2>Quiz di Natale</h2><p>Per il quiz ognuno risponde dal suo telefono: prima crea una stanza.</p><button class="oro" id="qCrea" style="font-size:18px;padding:12px 20px">📱 Crea una stanza</button></div>';
+    $("qCrea").onclick=async()=>{await creaStanza();if(S.online){await impostaGioco("quiz",{fase:"attesa"});renderQuiz(true)}};
+    return;
+  }
+  const st=ST.gioco==="quiz"?ST.stato:{};const fase=st.fase||"attesa";
+  if(fase==="attesa"){
+    if(!full&&$("qLato")){$("qLato").innerHTML=htmlLato();collegaLato();return}
+    const lista=S.quiz.domande.map((d,i)=>'<div class="dom"><span class="liv '+d.d+'">'+(d.d==="facile"?"facile":"difficile")+'</span><div class="t">'+(i+1)+". "+esc(d.t)+"<small>✅ "+esc(d.r[0])+" · ❌ "+d.r.slice(1).map(esc).join(" · ")+'</small></div><button data-del="'+i+'" title="Togli">✕</button></div>').join("");
+    box.innerHTML='<div class="q-due"><div class="pannello"><h2>Domande ('+S.quiz.domande.length+')</h2>'+
+      '<div class="riga-btn" style="margin:0 0 10px"><button id="qMescola">🔀 Mescola</button><button id="qBase">↺ Domande di Natale</button></div>'+
+      '<div class="lista-dom">'+(lista||'<p class="nota">Nessuna domanda.</p>')+'</div>'+
+      '<h2 style="margin-top:16px">Aggiungi una domanda di famiglia</h2><div class="form-dom">'+
+      '<input id="fT" placeholder="Domanda (es. In che anno si sono sposati i nonni?)">'+
+      '<div class="ris"><span>✅</span><input id="fR0" placeholder="Risposta giusta"><span>❌</span><input id="fR1" placeholder="Risposta sbagliata"><span>❌</span><input id="fR2" placeholder="Risposta sbagliata"><span>❌</span><input id="fR3" placeholder="Risposta sbagliata"></div>'+
+      '<select id="fD"><option value="facile">Facile</option><option value="difficile">Difficile</option></select>'+
+      '<button class="oro" id="fAggiungi">Aggiungi</button><p class="nota">Le risposte vengono mescolate da sole durante il gioco.</p></div></div>'+
+      '<div class="pannello" id="qLato">'+htmlLato()+'</div></div>';
+    box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{S.quiz.domande.splice(+b.dataset.del,1);salva();renderQuiz(true)});
+    $("qMescola").onclick=()=>{mescola(S.quiz.domande);salva();renderQuiz(true)};
+    $("qBase").onclick=()=>{
+      const mie=S.quiz.domande.filter(d=>!DOMANDE_BASE.some(b=>b.t===d.t));
+      if(!confirm("Rimettere le "+DOMANDE_BASE.length+" domande di Natale? Le tue "+mie.length+" domande restano."))return;
+      S.quiz.domande=[...mie,...DOMANDE_BASE.map(d=>({...d,r:[...d.r]}))];salva();renderQuiz(true);
+    };
+    $("fAggiungi").onclick=()=>{
+      const t=$("fT").value.trim(),r=[0,1,2,3].map(k=>$("fR"+k).value.trim());
+      if(!t||r.some(x=>!x))return alert("Scrivi la domanda e tutte e 4 le risposte.");
+      S.quiz.domande.unshift({d:$("fD").value,t,r});salva();renderQuiz(true);
+    };
+    collegaLato();
+    return;
+  }
+  if(fase==="domanda"){
+    box.innerHTML='<div class="q-info"><span>Domanda '+(st.indice+1)+" di "+st.totale+' <span class="liv '+st.livello+'">'+st.livello+'</span></span><div class="q-timer" id="qTimer">'+restoQuiz()+'</div><span id="qRisposte">Risposte: '+RISP.size+" / "+G.size+"</span></div>"+
+      '<div class="q-testo">'+esc(st.testo)+'</div><div class="q-grid">'+st.risposte.map((r,k)=>'<div class="q-risp c'+k+'"><span class="sim">'+SIMBOLI[k]+"</span>"+esc(r)+"</div>").join("")+"</div>"+
+      '<div class="riga-btn" style="margin-top:18px"><button id="qMostra">Mostra subito la risposta</button></div>';
+    $("qMostra").onclick=quizRivela;
+    if(!timerQ||full)avviaTimerQuiz();
+    return;
+  }
+  if(fase==="risultato"){
+    const tot=Object.values(st.conteggi||{}).reduce((a,b)=>a+b,0)||1;
+    const ultima=st.indice+1>=st.totale;
+    box.innerHTML='<div class="q-info"><span>Domanda '+(st.indice+1)+" di "+st.totale+'</span></div><div class="q-testo">'+esc(st.testo)+'</div><div class="q-grid">'+
+      st.risposte.map((r,k)=>{const n=(st.conteggi||{})[k]||0;const ok=String(k)===st.corretta;return '<div class="q-risp c'+k+(ok?" giusta":" spenta")+'"><span class="sim">'+(ok?"✅":SIMBOLI[k])+"</span>"+esc(r)+'<span class="num">'+n+'</span><div class="bar" style="width:'+(n/tot*100)+'%"></div></div>'}).join("")+"</div>"+
+      '<div class="pannello" style="margin-top:18px"><h2>Classifica</h2>'+htmlClassifica(st.guadagni,8)+"</div>"+
+      '<div class="riga-btn"><button class="primario" id="qAvanti" style="font-size:20px">'+(ultima?"🏆 Classifica finale":"Prossima domanda ▶")+"</button></div>";
+    $("qAvanti").onclick=()=>ultima?quizFine():quizDomanda(st.indice+1);
+    return;
+  }
+  if(fase==="fine"){
+    const cl=classificaOrdinata();
+    const p=(i,c)=>cl[i]?'<div class="'+c+'"><b>'+(i+1)+'°</b>'+esc(cl[i].nome)+"<br>"+cl[i].punti+" punti</div>":"";
+    box.innerHTML='<div class="q-testo">🏆 Classifica finale</div><div class="podio">'+p(1,"p2")+p(0,"p1")+p(2,"p3")+'</div><div class="pannello">'+htmlClassifica()+'</div><div class="riga-btn"><button id="qRicomincia">↺ Ricomincia il quiz</button><button id="qTombola">🎱 Torna alla tombola</button></div>';
+    $("qRicomincia").onclick=quizRicomincia;
+    $("qTombola").onclick=()=>document.querySelector('.tab[data-vista="gioco"]').click();
+  }
+}
+function htmlLato(){
+  const haPunti=[...G.values()].some(g=>g.punti>0);
+  return '<h2>Pronti?</h2><p>Nella stanza ci sono <b>'+G.size+'</b> giocatori. Chi non è ancora entrato inquadri il QR in alto.</p>'+
+    '<label>Secondi per rispondere <select id="qDurata">'+[15,20,30,45].map(s=>'<option'+(s===S.quiz.durata?" selected":"")+">"+s+"</option>").join("")+"</select></label>"+
+    '<button class="primario" id="qInizia" style="margin-top:14px"'+(S.quiz.domande.length&&G.size?"":" disabled")+'>▶ Inizia il quiz</button>'+
+    (haPunti?'<h2 style="margin-top:18px">Punti attuali</h2>'+htmlClassifica()+'<button id="qAzzera" style="margin-top:8px;width:100%">Azzera i punti</button>':"")+
+    '<p class="nota">Chi risponde giusto prende da 500 a 1000 punti: più è veloce, più punti.</p>';
+}
+function collegaLato(){
+  $("qDurata").onchange=e=>{S.quiz.durata=+e.target.value;salva()};
+  $("qInizia").onclick=()=>quizDomanda(0);
+  if($("qAzzera"))$("qAzzera").onclick=quizRicomincia;
+}
+async function cambiaVista(v){
+  if(!S.online)return render();
+  if(v==="quiz"&&ST.gioco!=="quiz"){await impostaGioco("quiz",{fase:"attesa"});S.quiz.run=null;salva()}
+  if(v==="gioco"&&ST.gioco!=="tombola"){clearInterval(timerQ);await impostaGioco("tombola",{})}
+  render();
+}
+function renderBarra(){
+  const b=$("barra");
+  if(!S.online){b.innerHTML="";return}
+  b.innerHTML='Stanza <b>'+esc(S.online.codice)+'</b> · 👥 '+G.size+' <button id="bQr" style="padding:5px 10px">QR</button>';
+  $("bQr").onclick=apriQr;
+}
+function apriQr(){
+  const link=BASE+"?stanza="+S.online.codice;
+  $("mTitolo").textContent="Stanza "+S.online.codice;$("mQr").innerHTML=qrSvg(link,8);$("mLink").textContent=link;$("modale").classList.add("on");
 }
 
 /* =====================================================================
@@ -577,29 +847,33 @@ async function entra(){
 }
 async function caricaGiocatore(){
   const [g,s]=await Promise.all([
-    sb.from("tombola_giocatori").select("id,nome,cartella,segnati").eq("id",io.id).maybeSingle(),
-    sb.from("tombola_stanze").select("estratti,vinti").eq("codice",io.codice).maybeSingle()
+    sb.from("tombola_giocatori").select("id,nome,cartella,segnati,punti").eq("id",io.id).maybeSingle(),
+    sb.from("tombola_stanze").select("estratti,vinti,gioco,stato").eq("codice",io.codice).maybeSingle()
   ]);
   if(g.error||s.error){toast("Problema di connessione…");return}
   if(!g.data||!s.data){localStorage.removeItem(CHIAVE_G);const c=io.codice;io=null;$("jCodice").value=s.data?c:"";return mostraEntra(s.data?"Sei stato tolto dalla stanza: rientra col tuo nome.":"La stanza è stata chiusa.")}
-  io.nome=g.data.nome;io.cartella=g.data.cartella;segnati=new Set(g.data.segnati);stanza=s.data;
+  io.nome=g.data.nome;io.cartella=g.data.cartella;io.punti=g.data.punti;segnati=new Set(g.data.segnati);stanza=s.data;
   $("gEntra").style.display="none";$("gGioco").style.display="block";
   $("gChi").innerHTML="Stanza <b>"+esc(io.codice)+"</b> · "+esc(io.nome);
   renderGiocatore();
   if(!canaleG){
     canaleG=sb.channel("g-"+io.id)
       .on("postgres_changes",{event:"UPDATE",schema:"public",table:"tombola_stanze",filter:"codice=eq."+io.codice},pl=>{
-        const prima=stanza.estratti.length;stanza=pl.new;
-        if(stanza.estratti.length>prima&&navigator.vibrate)navigator.vibrate(80);
+        const prima=stanza.estratti.length,primoTurno=stanza.stato&&stanza.stato.turno;stanza=pl.new;
+        const nuovaDomanda=stanza.gioco==="quiz"&&stanza.stato.fase==="domanda"&&stanza.stato.turno!==primoTurno;
+        if((stanza.estratti.length>prima||nuovaDomanda)&&navigator.vibrate)navigator.vibrate(80);
         renderGiocatore(stanza.estratti.length>prima);
       })
-      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"tombola_giocatori",filter:"id=eq."+io.id},pl=>{segnati=new Set(pl.new.segnati);renderGiocatore()})
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"tombola_giocatori",filter:"id=eq."+io.id},pl=>{segnati=new Set(pl.new.segnati);io.punti=pl.new.punti;renderGiocatore()})
       .on("postgres_changes",{event:"DELETE",schema:"public",table:"tombola_giocatori"},pl=>{if(pl.old.id===io.id)caricaGiocatore()})
       .on("postgres_changes",{event:"INSERT",schema:"public",table:"tombola_eventi",filter:"codice=eq."+io.codice},pl=>eventoGiocatore(pl.new))
       .subscribe();
   }
 }
 function renderGiocatore(nuovo){
+  const quiz=stanza.gioco==="quiz";
+  $("gT").style.display=quiz?"none":"block";$("gQ").style.display=quiz?"block":"none";
+  if(quiz)return renderQuizTel();
   const e=stanza.estratti,ult=e[e.length-1];
   const p=$("gPalla");
   if(ult){p.textContent=ult;p.classList.remove("vuota");$("gSmorfia").textContent=SMORFIA[ult-1];if(nuovo){p.style.animation="none";p.offsetHeight;p.style.animation="pop .5s"}}
@@ -635,6 +909,62 @@ async function grida(){
   else if(data.esito==="pari")festa(data.premio.toUpperCase()+"!","Pari merito! 🏆",false,6000);
   else if(data.esito==="falso")festa("Falso allarme! 😅","Non hai ancora "+data.premio.toLowerCase()+"… controlla bene la cartella!",true,6000);
 }
+/* --- quiz sul telefono --- */
+const CHIAVE_Q="tombola-quiz-mia";
+let mia=JSON.parse(localStorage.getItem(CHIAVE_Q)||"null")||{};
+let tq={turno:null,t0:0},classificaTel=null,faseVista=null;
+function restoTel(){const st=stanza.stato;if(tq.turno!==st.turno)tq={turno:st.turno,t0:Date.now()};return Math.max(0,st.durata-(Date.now()-tq.t0)/1000)}
+async function aggiornaClassificaTel(){
+  const {data}=await sb.from("tombola_giocatori").select("id,punti").eq("codice",io.codice).order("punti",{ascending:false});
+  if(data){classificaTel=data;renderQuizTel()}
+}
+function posizioneTel(){if(!classificaTel)return "";const i=classificaTel.findIndex(x=>x.id===io.id);return i<0?"":(i+1)+"° su "+classificaTel.length}
+function renderQuizTel(){
+  const st=stanza.stato||{},fase=st.fase||"attesa",box=$("gQ");
+  const chiaveFase=fase+":"+st.turno;
+  if(chiaveFase!==faseVista){faseVista=chiaveFase;if(fase==="risultato"||fase==="fine"){classificaTel=null;aggiornaClassificaTel()}}
+  if(fase==="attesa"){
+    box.innerHTML='<div class="esito"><div class="grande">❓ Quiz!</div><p>Guarda la TV: la prima domanda sta per arrivare…</p><p>I tuoi punti: <b>'+(io.punti||0)+"</b></p></div>";return;
+  }
+  if(fase==="domanda"){
+    const fatto=mia.turno===st.turno;const scaduto=restoTel()<=0;
+    box.innerHTML='<div class="q-info" style="font-size:15px"><span>Domanda '+(st.indice+1)+"/"+st.totale+'</span><span class="liv '+st.livello+'">'+st.livello+'</span></div><div class="tempo"><div id="qBarra"></div></div>'+
+      '<div class="q-testo">'+esc(st.testo)+'</div><div class="q-grid">'+st.risposte.map((r,k)=>'<button class="q-risp c'+k+(fatto&&mia.scelta===String(k)?" scelta":"")+(fatto&&mia.scelta!==String(k)?" spenta":"")+'" data-k="'+k+'"'+(fatto||scaduto?" disabled":"")+'><span class="sim">'+SIMBOLI[k]+"</span> "+esc(r)+"</button>").join("")+"</div>"+
+      '<p style="text-align:center;font-size:18px">'+(fatto?"Risposta inviata! 🤞":scaduto?"⏱ Tempo scaduto!":"")+"</p>";
+    box.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>rispondi(b.dataset.k));
+    aggiornaBarraTel();return;
+  }
+  if(fase==="risultato"){
+    const giusta=st.risposte[+st.corretta];const mio=mia.turno===st.turno?mia.scelta:null;
+    const guad=(st.guadagni||{})[io.id];
+    let titolo,testo;
+    if(mio===null){titolo="⏱ Troppo lento!";testo="Non hai risposto in tempo."}
+    else if(mio===st.corretta){titolo="✅ Giusto!";testo="+"+(guad||0)+" punti"}
+    else{titolo="❌ Sbagliato";testo="Peccato!"}
+    box.innerHTML='<div class="esito"><div class="grande">'+titolo+"</div><p>"+testo+"</p><p>La risposta giusta era:<br><b>"+esc(giusta)+"</b></p><p>Hai <b>"+(io.punti||0)+"</b> punti"+(posizioneTel()?" · sei "+posizioneTel():"")+"</p></div>";
+    return;
+  }
+  if(fase==="fine"){
+    const pos=classificaTel?classificaTel.findIndex(x=>x.id===io.id)+1:0;
+    box.innerHTML='<div class="esito"><div class="grande">'+(pos===1?"🏆 Hai vinto!":pos===2?"🥈 Secondo posto!":pos===3?"🥉 Terzo posto!":"🎄 Fine del quiz!")+"</div><p>Hai fatto <b>"+(io.punti||0)+"</b> punti"+(posizioneTel()?" · "+posizioneTel():"")+"</p></div>";
+  }
+}
+function aggiornaBarraTel(){
+  const b=$("qBarra");if(!b||stanza.gioco!=="quiz"||stanza.stato.fase!=="domanda")return;
+  const r=restoTel();b.style.width=(r/stanza.stato.durata*100)+"%";
+  if(r<=0&&tq.scaduto!==stanza.stato.turno){tq.scaduto=stanza.stato.turno;renderQuizTel()}
+}
+setInterval(aggiornaBarraTel,200);
+async function rispondi(k){
+  const st=stanza.stato;if(mia.turno===st.turno)return;
+  mia={turno:st.turno,scelta:String(k)};localStorage.setItem(CHIAVE_Q,JSON.stringify(mia));
+  if(navigator.vibrate)navigator.vibrate(30);
+  renderQuizTel();
+  const {data,error}=await sb.rpc("tombola_rispondi",{p_id:io.id,p_segreto:io.segreto,p_turno:st.turno,p_scelta:String(k)});
+  if(error){mia={};localStorage.removeItem(CHIAVE_Q);renderQuizTel();toast("Problema di connessione, riprova!")}
+  else if(data!=="ok")toast("Troppo tardi! ⏱",2500);
+}
+
 function eventoGiocatore(e){
   if(!io||e.nome===io.nome&&e.tipo==="dichiara")return; // il proprio esito lo mostra grida()
   const pn=NOME_PREMIO[e.premio]||e.premio;
