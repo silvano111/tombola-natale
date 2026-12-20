@@ -124,7 +124,10 @@ body.giocatore #v-giocatore{display:block}
 .q-info{display:flex;justify-content:space-between;align-items:center;font-size:18px;margin-bottom:6px}
 .q-timer{width:90px;height:90px;border-radius:50%;border:5px solid var(--oro);display:grid;place-items:center;font:700 40px Georgia,serif}
 .liv{display:inline-block;padding:3px 12px;border-radius:20px;font-size:15px;font-weight:700}
-.liv.facile{background:#2e8b57}.liv.difficile{background:var(--rosso)}
+.liv.facile{background:#2e8b57}.liv.media{background:#c08a1e}
+.chi-risp{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.chi-risp span{padding:6px 12px;border-radius:20px;background:rgba(255,255,255,.08);font-size:16px;cursor:pointer}
+.chi-risp span.ok{background:#2e8b57}.liv.difficile{background:var(--rosso)}
 .q-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .q-risp{position:relative;border-radius:14px;padding:22px 20px;font-size:clamp(18px,2.4vw,30px);font-weight:600;display:flex;align-items:center;gap:14px;overflow:hidden;min-height:90px;color:#fff}
 .q-risp .sim{font-size:1.2em}
@@ -435,9 +438,7 @@ async function collegaHost(){
   if(canaleHost)sb.removeChannel(canaleHost);
   canaleHost=sb.channel("host-"+cod)
     .on("postgres_changes",{event:"UPDATE",schema:"public",table:"tombola_stanze",filter:"codice=eq."+cod},pl=>{
-      const cambioTurno=pl.new.stato&&pl.new.stato.turno!==ST.stato.turno;
-      ST={gioco:pl.new.gioco,stato:pl.new.stato};
-      if(cambioTurno)RISP.clear();
+      applicaStato({gioco:pl.new.gioco,stato:pl.new.stato});
       if(animando){inAttesa=pl.new;return}
       S.estratti=pl.new.estratti;S.vinti=pl.new.vinti;salva();render();
     })
@@ -449,7 +450,7 @@ async function collegaHost(){
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"tombola_risposte",filter:"codice=eq."+cod},pl=>{
       if(pl.new.turno!==ST.stato.turno)return;
       RISP.set(pl.new.giocatore,pl.new.scelta);
-      const el=$("qRisposte");if(el)el.textContent="Risposte: "+RISP.size+" / "+G.size;
+      aggiornaChiRisp();
     })
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"tombola_eventi",filter:"codice=eq."+cod},pl=>eventoHost(pl.new))
     .subscribe();
@@ -605,51 +606,69 @@ function avviaHost(){
 /* =====================================================================
    QUIZ (computer)
    ===================================================================== */
-const F=(t,...r)=>({d:"facile",t,r}),D=(t,...r)=>({d:"difficile",t,r}); // r[0] = risposta giusta
+const M=(t,...r)=>({d:"media",t,r,b:1}),D=(t,...r)=>({d:"difficile",t,r,b:1}); // r[0] = risposta giusta
 const DOMANDE_BASE=[
-  F("Di che colore è il naso della renna Rudolph?","Rosso","Blu","Verde","Giallo"),
-  D("In quale città è nato il panettone, secondo la tradizione?","Milano","Verona","Torino","Napoli"),
-  F("Quale animale tira la slitta di Babbo Natale?","Le renne","I cavalli","I cani","Le mucche"),
-  D("Il pandoro è un dolce tipico di quale città?","Verona","Milano","Venezia","Bologna"),
-  F("Dove vive Babbo Natale?","Al Polo Nord","Al mare","Nel deserto","Sulla Luna"),
-  D("Chi realizzò il primo presepe vivente, a Greccio nel 1223?","San Francesco d'Assisi","Sant'Antonio da Padova","San Nicola","San Benedetto"),
-  F("Cosa si mette in cima all'albero di Natale?","La stella","Una scarpa","Una carota","Un pesce"),
-  D("In quale paese si trova Rovaniemi, il «villaggio di Babbo Natale»?","Finlandia","Norvegia","Svezia","Islanda"),
-  F("Con cosa si fa il naso del pupazzo di neve?","Una carota","Una banana","Un cucchiaio","Una mela"),
-  D("Come si chiamano i tre Re Magi?","Gaspare, Melchiorre e Baldassarre","Gaspare, Matteo e Luca","Melchiorre, Pietro e Paolo","Baldassarre, Giovanni e Marco"),
-  F("Come si chiamano gli aiutanti di Babbo Natale?","Gli elfi","I pirati","I cavalieri","I dinosauri"),
-  D("Chi ha scritto il canto «Tu scendi dalle stelle»?","Sant'Alfonso Maria de' Liguori","Giuseppe Verdi","Giacomo Puccini","Gioachino Rossini"),
-  F("Cosa porta la Befana ai bambini cattivi?","Il carbone","Le caramelle","Un cagnolino","Un libro"),
-  D("Che giorno si festeggia Santo Stefano?","26 dicembre","27 dicembre","28 dicembre","31 dicembre"),
-  F("In che mese è Natale?","Dicembre","Gennaio","Agosto","Marzo"),
-  D("Nella smorfia napoletana il 32 è un pesce che si mangia alla Vigilia: quale?","Il capitone","Il baccalà","Il salmone","Il polpo"),
-  F("Su cosa vola la Befana?","Su una scopa","Su un tappeto","Su una bicicletta","Su un aereo"),
-  D("Chi canta «All I Want for Christmas Is You»?","Mariah Carey","Whitney Houston","Céline Dion","Madonna"),
-  F("Da dove entra Babbo Natale nelle case?","Dal camino","Dalla cantina","Dal garage","Dalla finestra del bagno"),
-  D("Quale dolce napoletano di Natale è fatto di palline fritte col miele?","Gli struffoli","Le sfogliatelle","I cannoli","Le zeppole"),
-  F("Cosa si appende per la Befana, per trovarci i dolci?","La calza","Il cappello","La sciarpa","Il guanto"),
-  D("In quale film un bambino resta solo a casa a Natale e si difende dai ladri?","Mamma, ho perso l'aereo","Una poltrona per due","Il Grinch","Elf"),
-  F("Chi c'è nella capanna del presepe?","Gesù Bambino, Maria e Giuseppe","Un drago","Un robot","Un astronauta"),
-  D("Chi ha scritto «Canto di Natale», la storia di Ebenezer Scrooge?","Charles Dickens","Mark Twain","Lewis Carroll","Oscar Wilde"),
-  F("Il 24 dicembre, quanti giorni mancano a Natale?","1","5","10","0"),
-  D("In che anno è uscito il film «Una poltrona per due»?","1983","1990","1978","1995"),
-  F("Di che colore è il vestito di Babbo Natale?","Rosso e bianco","Viola","Arancione","Marrone"),
-  D("Con cosa si fa principalmente il torrone?","Miele, albume, zucchero e frutta secca","Cioccolato e panna","Farina e burro","Ricotta e canditi"),
-  F("In che giorno arriva la Befana?","6 gennaio","1 gennaio","25 dicembre","31 dicembre"),
-  D("Quale santo è all'origine della figura di Babbo Natale?","San Nicola","San Giuseppe","San Pietro","San Valentino")
+  M("Come si chiama il dolce di Siena a base di frutta candita, miele e spezie?","Il panforte","Il pangiallo","Il buccellato","Il pandolce"),
+  D("In che anno San Francesco realizzò il presepe vivente di Greccio?","1223","1182","1260","1300"),
+  M("In quale regione si trova Greccio, il paese del primo presepe?","Lazio","Umbria","Toscana","Abruzzo"),
+  D("Di quale città era vescovo San Nicola, il santo da cui nasce Babbo Natale?","Myra, in Turchia","Bari","Costantinopoli","Antiochia"),
+  M("In quale via di Napoli ci sono le famose botteghe dei presepi?","San Gregorio Armeno","Via Toledo","Via Caracciolo","Via Chiaia"),
+  D("In quale città italiana si trovano le reliquie di San Nicola?","Bari","Napoli","Palermo","Ravenna"),
+  M("Quali doni portarono i Re Magi a Gesù?","Oro, incenso e mirra","Oro, argento e incenso","Mirra, pane e vino","Incenso, sale e miele"),
+  D("Quale imperatore ordinò il censimento che portò Giuseppe e Maria a Betlemme?","Cesare Augusto","Tiberio","Nerone","Giulio Cesare"),
+  M("«Astro del ciel» è la versione italiana di quale canto?","Stille Nacht (Silent Night)","Jingle Bells","O Tannenbaum","Adeste Fideles"),
+  D("In quale paese fu composto «Stille Nacht», nel 1818?","Austria","Germania","Svizzera","Belgio"),
+  M("Chi ha composto il balletto «Lo Schiaccianoci»?","Čajkovskij","Mozart","Vivaldi","Beethoven"),
+  D("Chi dipinse la «Natività mistica», oggi alla National Gallery di Londra?","Sandro Botticelli","Giotto","Caravaggio","Raffaello"),
+  M("Chi ha scritto la canzone «White Christmas» («Bianco Natale»)?","Irving Berlin","Frank Sinatra","Bing Crosby","Cole Porter"),
+  D("In che anno è uscita «All I Want for Christmas Is You» di Mariah Carey?","1994","1989","1999","2001"),
+  M("Chi canta «Last Christmas»?","Wham!","Queen","Duran Duran","Spandau Ballet"),
+  D("In che anno è uscito il film «Mamma, ho perso l'aereo»?","1990","1985","1994","1988"),
+  M("Nel film «Una poltrona per due», come si chiamano i fratelli milionari?","Randolph e Mortimer Duke","Harry e Lloyd Dunne","Frank e Jesse James","Statler e Waldorf"),
+  D("In quale città è ambientato «Canto di Natale» di Charles Dickens?","Londra","Manchester","Edimburgo","Dublino"),
+  M("Chi ha scritto il libro «Il Grinch»?","Dr. Seuss","Roald Dahl","Charles Dickens","Gianni Rodari"),
+  D("In «Canto di Natale», come si chiama il fantasma del socio morto di Scrooge?","Jacob Marley","Bob Cratchit","Tiny Tim","Fred"),
+  M("La Stella di Natale (poinsettia) prende il nome da un… ","Ambasciatore americano","Re di Spagna","Botanico svedese","Papa del Seicento"),
+  D("Il «capitone» della Vigilia napoletana è la femmina di quale pesce?","Anguilla","Murena","Grongo","Spigola"),
+  M("Cosa significa la parola inglese «mistletoe»?","Vischio","Agrifoglio","Pungitopo","Abete"),
+  D("Il «Tannenbaum» della canzone tedesca è un…","Abete","Pino","Agrifoglio","Larice"),
+  M("Il «Natale di Roma» in realtà festeggia…","La fondazione di Roma (21 aprile)","La nascita di Gesù a Roma","Il compleanno di Giulio Cesare","La fine dell'anno romano"),
+  D("Nella smorfia napoletana, quale numero è «Natale»?","25","24","12","33"),
+  M("In Spagna, chi porta i regali ai bambini il 6 gennaio?","I Re Magi","La Befana","San Nicola","Papá Noel"),
+  D("Da quale paese viene la tradizione del calendario dell'Avvento?","Germania","Svezia","Danimarca","Austria"),
+  M("Quante renne tirano la slitta di Babbo Natale nella poesia classica (senza Rudolph)?","8","6","9","12"),
+  D("Quale dolce siciliano natalizio a forma di ciambella è ripieno di fichi secchi?","Il buccellato","La cassata","Il cannolo","La pignolata")
 ];
+// domande della versione precedente (più facili): si tolgono da sole dal computer dove erano salvate
+const VECCHIE_BASE=new Set(["Di che colore è il naso della renna Rudolph?","In quale città è nato il panettone, secondo la tradizione?","Quale animale tira la slitta di Babbo Natale?","Il pandoro è un dolce tipico di quale città?","Dove vive Babbo Natale?","Chi realizzò il primo presepe vivente, a Greccio nel 1223?","Cosa si mette in cima all'albero di Natale?","In quale paese si trova Rovaniemi, il «villaggio di Babbo Natale»?","Con cosa si fa il naso del pupazzo di neve?","Come si chiamano i tre Re Magi?","Come si chiamano gli aiutanti di Babbo Natale?","Chi ha scritto il canto «Tu scendi dalle stelle»?","Cosa porta la Befana ai bambini cattivi?","Che giorno si festeggia Santo Stefano?","In che mese è Natale?","Nella smorfia napoletana il 32 è un pesce che si mangia alla Vigilia: quale?","Su cosa vola la Befana?","Chi canta «All I Want for Christmas Is You»?","Da dove entra Babbo Natale nelle case?","Quale dolce napoletano di Natale è fatto di palline fritte col miele?","Cosa si appende per la Befana, per trovarci i dolci?","In quale film un bambino resta solo a casa a Natale e si difende dai ladri?","Chi c'è nella capanna del presepe?","Chi ha scritto «Canto di Natale», la storia di Ebenezer Scrooge?","Il 24 dicembre, quanti giorni mancano a Natale?","In che anno è uscito il film «Una poltrona per due»?","Di che colore è il vestito di Babbo Natale?","Con cosa si fa principalmente il torrone?","In che giorno arriva la Befana?","Quale santo è all'origine della figura di Babbo Natale?"]);
 const SIMBOLI=["▲","◆","●","■"];
 let ST={gioco:"tombola",stato:{}};
 const RISP=new Map();
 let timerQ=null,rivelando=false;
 if(!S.quiz)S.quiz={domande:null,durata:20,run:null};
+if(S.quiz.domande&&S.quiz.vBase!==2){
+  const mie=S.quiz.domande.filter(d=>!VECCHIE_BASE.has(d.t)&&!d.b);
+  S.quiz.domande=[...mie,...DOMANDE_BASE.map(d=>({...d,r:[...d.r]}))];
+}
 if(!S.quiz.domande)S.quiz.domande=DOMANDE_BASE.map(d=>({...d,r:[...d.r]}));
+S.quiz.vBase=2;
 
 function vistaAttiva(){const v=document.querySelector(".vista.attiva");return v?v.id.slice(2):"gioco"}
-async function impostaGioco(gioco,stato){
-  const {data,error}=await sb.rpc("tombola_imposta_gioco",{p_codice:S.online.codice,p_segreto:S.online.segreto,p_gioco:gioco,p_stato:stato});
+async function impostaGioco(gioco,stato,corretta){
+  const {data,error}=await sb.rpc("tombola_imposta_gioco",{p_codice:S.online.codice,p_segreto:S.online.segreto,p_gioco:gioco,p_stato:stato,p_corretta:corretta==null?null:String(corretta)});
   if(error){toast("Errore di connessione");return null}
-  ST={gioco,stato:data};return data;
+  applicaStato({gioco,stato:data});return data;
+}
+// unico punto dove cambia lo stato del gioco: qui si annuncia la risposta giusta, da chiunque arrivi
+function applicaStato(nuovo){
+  const prima=ST.stato||{};
+  ST={gioco:nuovo.gioco,stato:nuovo.stato||{}};
+  const st=ST.stato;
+  if(st.turno!==prima.turno)RISP.clear();
+  if(ST.gioco==="quiz"&&st.fase==="risultato"&&!(prima.fase==="risultato"&&prima.turno===st.turno)){
+    clearInterval(timerQ);
+    if(st.risposte&&st.corretta!=null)parla("La risposta giusta è: "+st.risposte[+st.corretta]);
+  }
 }
 async function ricaricaRisposte(){
   RISP.clear();
@@ -664,7 +683,7 @@ async function quizDomanda(i){
   const ordine=mescola([0,1,2,3]);
   const turno=(ST.stato.turno||0)+1;
   RISP.clear();
-  const st=await impostaGioco("quiz",{fase:"domanda",turno,indice:i,totale:S.quiz.domande.length,testo:d.t,risposte:ordine.map(k=>d.r[k]),livello:d.d,durata:S.quiz.durata});
+  const st=await impostaGioco("quiz",{fase:"domanda",turno,indice:i,totale:S.quiz.domande.length,testo:d.t,risposte:ordine.map(k=>d.r[k]),livello:d.d,durata:S.quiz.durata},ordine.indexOf(0));
   if(!st)return;
   S.quiz.run={i,turno,corr:String(ordine.indexOf(0)),t0:Date.now()};salva();
   renderQuiz(true);avviaTimerQuiz();
@@ -685,14 +704,16 @@ function avviaTimerQuiz(){
 async function quizRivela(){
   if(rivelando||ST.stato.fase!=="domanda"||!S.quiz.run)return;
   rivelando=true;clearInterval(timerQ);
-  const {data,error}=await sb.rpc("tombola_rivela",{p_codice:S.online.codice,p_segreto:S.online.segreto,p_turno:S.quiz.run.turno,p_corretta:S.quiz.run.corr});
+  const {data,error}=await sb.rpc("tombola_rivela",{p_codice:S.online.codice,p_segreto:S.online.segreto,p_turno:S.quiz.run.turno});
   rivelando=false;
   if(error){toast("Errore di connessione: riprova «Mostra risposta»");return}
-  ST.stato=data;
+  applicaStato({gioco:"quiz",stato:data});
+  await ricaricaPunti();
+}
+async function ricaricaPunti(){
   const g=await sb.from("tombola_giocatori").select("id,nome,cartella,segnati,punti").eq("codice",S.online.codice);
   if(!g.error){G.clear();g.data.forEach(x=>G.set(x.id,x))}
   renderQuiz(true);
-  parla("La risposta giusta è: "+data.risposte[+data.corretta]);
 }
 async function quizFine(){
   const st=await impostaGioco("quiz",{fase:"fine"});if(!st)return;
@@ -723,14 +744,14 @@ function renderQuiz(full){
   const st=ST.gioco==="quiz"?ST.stato:{};const fase=st.fase||"attesa";
   if(fase==="attesa"){
     if(!full&&$("qLato")){$("qLato").innerHTML=htmlLato();collegaLato();return}
-    const lista=S.quiz.domande.map((d,i)=>'<div class="dom"><span class="liv '+d.d+'">'+(d.d==="facile"?"facile":"difficile")+'</span><div class="t">'+(i+1)+". "+esc(d.t)+"<small>✅ "+esc(d.r[0])+" · ❌ "+d.r.slice(1).map(esc).join(" · ")+'</small></div><button data-del="'+i+'" title="Togli">✕</button></div>').join("");
+    const lista=S.quiz.domande.map((d,i)=>'<div class="dom"><span class="liv '+d.d+'">'+d.d+'</span><div class="t">'+(i+1)+". "+esc(d.t)+"<small>✅ "+esc(d.r[0])+" · ❌ "+d.r.slice(1).map(esc).join(" · ")+'</small></div><button data-del="'+i+'" title="Togli">✕</button></div>').join("");
     box.innerHTML='<div class="q-due"><div class="pannello"><h2>Domande ('+S.quiz.domande.length+')</h2>'+
       '<div class="riga-btn" style="margin:0 0 10px"><button id="qMescola">🔀 Mescola</button><button id="qBase">↺ Domande di Natale</button></div>'+
       '<div class="lista-dom">'+(lista||'<p class="nota">Nessuna domanda.</p>')+'</div>'+
       '<h2 style="margin-top:16px">Aggiungi una domanda di famiglia</h2><div class="form-dom">'+
       '<input id="fT" placeholder="Domanda (es. In che anno si sono sposati i nonni?)">'+
       '<div class="ris"><span>✅</span><input id="fR0" placeholder="Risposta giusta"><span>❌</span><input id="fR1" placeholder="Risposta sbagliata"><span>❌</span><input id="fR2" placeholder="Risposta sbagliata"><span>❌</span><input id="fR3" placeholder="Risposta sbagliata"></div>'+
-      '<select id="fD"><option value="facile">Facile</option><option value="difficile">Difficile</option></select>'+
+      '<select id="fD"><option value="media">Media</option><option value="difficile">Difficile</option><option value="facile">Facile</option></select>'+
       '<button class="oro" id="fAggiungi">Aggiungi</button><p class="nota">Le risposte vengono mescolate da sole durante il gioco.</p></div></div>'+
       '<div class="pannello" id="qLato">'+htmlLato()+'</div></div>';
     box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{S.quiz.domande.splice(+b.dataset.del,1);salva();renderQuiz(true)});
@@ -751,8 +772,10 @@ function renderQuiz(full){
   if(fase==="domanda"){
     box.innerHTML='<div class="q-info"><span>Domanda '+(st.indice+1)+" di "+st.totale+' <span class="liv '+st.livello+'">'+st.livello+'</span></span><div class="q-timer" id="qTimer">'+restoQuiz()+'</div><span id="qRisposte">Risposte: '+RISP.size+" / "+G.size+"</span></div>"+
       '<div class="q-testo">'+esc(st.testo)+'</div><div class="q-grid">'+st.risposte.map((r,k)=>'<div class="q-risp c'+k+'"><span class="sim">'+SIMBOLI[k]+"</span>"+esc(r)+"</div>").join("")+"</div>"+
+      '<div class="chi-risp" id="qChi"></div>'+
       '<div class="riga-btn" style="margin-top:18px"><button id="qMostra">Mostra subito la risposta</button></div>';
     $("qMostra").onclick=quizRivela;
+    aggiornaChiRisp();
     if(!timerQ||full)avviaTimerQuiz();
     return;
   }
@@ -773,6 +796,17 @@ function renderQuiz(full){
     $("qRicomincia").onclick=quizRicomincia;
     $("qTombola").onclick=()=>document.querySelector('.tab[data-vista="gioco"]').click();
   }
+}
+// durante la domanda: chi ha già risposto (verde) e chi no; clic su chi manca per toglierlo dalla stanza
+function aggiornaChiRisp(){
+  const el=$("qRisposte");if(el)el.textContent="Risposte: "+RISP.size+" / "+G.size;
+  const box=$("qChi");if(!box)return;
+  box.innerHTML=[...G.values()].map(g=>'<span class="'+(RISP.has(g.id)?"ok":"")+'" data-id="'+g.id+'">'+(RISP.has(g.id)?"✓ ":"… ")+esc(g.nome)+"</span>").join("");
+  box.querySelectorAll("span:not(.ok)").forEach(s=>s.onclick=async()=>{
+    const g=G.get(s.dataset.id);if(!g||!confirm(g.nome+" non risponde. Toglierlo dalla stanza?"))return;
+    await sb.rpc("tombola_rimuovi_giocatore",{p_codice:S.online.codice,p_segreto:S.online.segreto,p_id:g.id});
+    G.delete(g.id);aggiornaChiRisp();
+  });
 }
 function htmlLato(){
   const haPunti=[...G.values()].some(g=>g.punti>0);
