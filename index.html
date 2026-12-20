@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Tombola di Natale</title>
+<style>
+:root{--verde:#0f3d2e;--verde2:#1a5a43;--rosso:#b3202a;--oro:#e8c15a;--crema:#fbf6ea}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:radial-gradient(circle at 50% -10%,#237556,var(--verde) 65%);background-attachment:fixed;color:var(--crema);min-height:100vh}
+#neve{position:fixed;inset:0;pointer-events:none;z-index:0}
+header{position:relative;z-index:1;display:flex;align-items:center;gap:14px;padding:14px 22px;flex-wrap:wrap}
+h1{font-family:Georgia,serif;margin:0;font-size:30px;color:var(--oro);letter-spacing:.5px}
+h2{font-family:Georgia,serif;color:var(--oro);margin:0 0 10px;font-size:20px}
+nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:9px 15px;background:var(--verde2);color:var(--crema)}
+button:hover{filter:brightness(1.15)}
+button:disabled{opacity:.4;cursor:default;filter:none}
+button.primario{background:var(--rosso);font-size:22px;font-weight:700;padding:14px;width:100%;box-shadow:0 4px 0 #6e1218}
+button.primario:active{transform:translateY(2px);box-shadow:0 2px 0 #6e1218}
+button.oro{background:var(--oro);color:var(--verde);font-weight:700}
+.tab.attiva{background:var(--oro);color:var(--verde);font-weight:700}
+main{position:relative;z-index:1;padding:0 22px 22px}
+.vista{display:none}.vista.attiva{display:block}
+.gioco{display:grid;grid-template-columns:minmax(290px,370px) 1fr;gap:20px;align-items:start}
+@media(max-width:900px){.gioco{grid-template-columns:1fr}}
+.pannello{background:rgba(0,0,0,.22);border:1px solid rgba(232,193,90,.28);border-radius:16px;padding:16px;margin-bottom:16px}
+.palla{width:210px;height:210px;border-radius:50%;margin:6px auto 0;background:radial-gradient(circle at 35% 30%,#fff,var(--crema) 45%,#d8c99f);color:var(--rosso);display:grid;place-items:center;font:700 100px/1 Georgia,serif;box-shadow:0 12px 30px rgba(0,0,0,.45),inset 0 -10px 22px rgba(0,0,0,.15)}
+.palla.vuota{color:#c9b98c;font-size:70px}
+.palla.gira{animation:gira .12s linear infinite}
+@keyframes gira{50%{transform:rotate(6deg) scale(.97)}}
+.smorfia{text-align:center;font-family:Georgia,serif;font-style:italic;font-size:22px;color:var(--oro);min-height:30px;margin:12px 0 4px}
+.conta{text-align:center;opacity:.75;font-size:14px;margin-bottom:12px}
+.ultimi{display:flex;gap:8px;justify-content:center;margin:12px 0 2px;min-height:40px;flex-wrap:wrap}
+.ultimi span{width:40px;height:40px;border-radius:50%;background:var(--crema);color:var(--rosso);display:grid;place-items:center;font:700 17px Georgia,serif;opacity:.9}
+.riga-btn{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.riga-btn button{flex:1}
+.opz{display:flex;gap:16px;margin-top:12px;font-size:14px;flex-wrap:wrap}
+.opz label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.tabellone{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.blocco{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:8px;border-radius:12px;background:rgba(0,0,0,.18)}
+.cella{aspect-ratio:1;display:grid;place-items:center;border-radius:8px;background:rgba(251,246,234,.07);font:600 clamp(14px,2.1vw,28px) Georgia,serif;color:rgba(251,246,234,.45);transition:background .3s,color .3s}
+.cella.uscito{background:var(--crema);color:var(--rosso)}
+.cella.ultimo{background:var(--oro);color:var(--verde);animation:pop .5s}
+@keyframes pop{0%{transform:scale(1.5)}100%{transform:scale(1)}}
+.premi{list-style:none;margin:0;padding:0}
+.premi li{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;font-size:15px}
+.premi li.prossimo{background:rgba(232,193,90,.15);outline:1px solid var(--oro)}
+.premi li b{font-family:Georgia,serif;font-size:17px}
+.premi li .chi{opacity:.85;text-align:right}
+.avviso{margin-top:10px;padding:12px;border-radius:10px;background:var(--rosso);font-weight:600;animation:pop .4s}
+.avviso button{margin-top:8px;width:100%}
+.suspense{margin-top:10px;padding:10px;border-radius:10px;background:rgba(232,193,90,.15);border:1px dashed var(--oro);font-size:15px;text-align:center}
+.nota{font-size:13px;opacity:.7;margin:8px 2px 0}
+/* stanza */
+.codice{font:700 54px/1 Georgia,serif;letter-spacing:10px;color:var(--oro);text-align:center;margin:4px 0}
+.qr-piccolo{background:#fff;border-radius:10px;padding:6px;width:150px;margin:8px auto;cursor:zoom-in}
+.qr-piccolo svg{width:100%;height:auto;display:block}
+.link-stanza{font-size:13px;text-align:center;word-break:break-all;opacity:.8}
+.giocatori{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}
+.giocatori li{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;font-size:15px}
+.giocatori li:nth-child(odd){background:rgba(255,255,255,.04)}
+.giocatori .nome{flex:1;font-weight:600}
+.giocatori .prog{font-size:13px;opacity:.8}
+.giocatori .caldo{color:var(--oro);font-weight:700}
+.giocatori button{padding:2px 8px;background:transparent;opacity:.5}
+/* sovrapposizioni */
+.festa{position:fixed;inset:0;z-index:5;display:none;place-items:center;background:rgba(15,61,46,.88);cursor:pointer;padding:20px}
+.festa.on{display:grid}
+.festa.falso{background:rgba(110,18,24,.92)}
+.festa div{font:700 clamp(54px,12vw,170px)/1.05 Georgia,serif;color:var(--oro);text-shadow:0 6px 0 var(--rosso);animation:pop .6s;text-align:center}
+.festa.falso div{text-shadow:0 6px 0 #000}
+.festa small{display:block;font-size:clamp(20px,3vw,34px);color:var(--crema);text-shadow:none;font-weight:400;margin-top:18px;line-height:1.3;white-space:pre-line}
+.toasts{position:fixed;top:14px;right:14px;z-index:7;display:flex;flex-direction:column;gap:8px;max-width:min(360px,90vw)}
+.toast{background:var(--crema);color:#222;padding:10px 14px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.35);font-size:15px;animation:pop .3s}
+.volante{position:fixed;bottom:-60px;z-index:4;font-size:46px;pointer-events:none;animation:vola 3.5s ease-out forwards;text-align:center}
+.volante small{display:block;font-size:13px;background:rgba(0,0,0,.5);border-radius:6px;padding:1px 6px;color:#fff}
+@keyframes vola{0%{transform:translateY(0);opacity:1}100%{transform:translateY(-75vh);opacity:0}}
+.modale{position:fixed;inset:0;z-index:6;display:none;place-items:center;background:rgba(0,0,0,.7)}
+.modale.on{display:grid}
+.modale .box{background:var(--crema);color:#222;border-radius:16px;padding:20px;text-align:center;max-width:92vw}
+.modale .box h3{font-family:Georgia,serif;color:var(--rosso);margin:0 0 10px;font-size:28px}
+.modale svg{width:min(420px,80vw);height:auto;display:block;margin:0 auto}
+/* cartelle */
+.controlli{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.controlli input{width:70px;font:inherit;padding:8px;border-radius:8px;border:0}
+.griglia-cartelle{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px}
+.cartella{background:var(--crema);color:#222;border-radius:12px;padding:10px 12px;border:3px solid var(--rosso)}
+.cartella .testa{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-family:Georgia,serif;color:var(--rosso);font-weight:700}
+.cartella input{font:inherit;border:0;border-bottom:1px dashed #b9a97c;background:transparent;width:60%;text-align:right;color:#222}
+.cartella table{width:100%;border-collapse:collapse;table-layout:fixed}
+.cartella td{border:1px solid #c9b98c;height:38px;text-align:center;font:700 20px Georgia,serif}
+.cartella td.vuota{background:repeating-linear-gradient(45deg,#efe5c9 0 6px,#f7f0dc 6px 12px)}
+.cartella td.preso{background:var(--rosso);color:#fff;border-radius:50%}
+/* telefono */
+#v-giocatore{display:none;position:relative;z-index:1;padding:12px 10px 30px;max-width:600px;margin:0 auto}
+body.giocatore header,body.giocatore main{display:none}
+body.giocatore #v-giocatore{display:block}
+#v-giocatore h1{text-align:center;font-size:24px;margin:2px 0 8px}
+.entra{display:flex;flex-direction:column;gap:12px;margin-top:20px}
+.entra input{font:inherit;font-size:22px;padding:14px;border-radius:12px;border:0;text-align:center}
+.entra input#jCodice{text-transform:uppercase;letter-spacing:8px;font-family:Georgia,serif;font-weight:700}
+.chi-sono{text-align:center;font-size:17px;margin-bottom:8px;opacity:.9}
+.mini{display:flex;align-items:center;gap:14px;justify-content:center;margin-bottom:6px}
+.mini .palla{width:96px;height:96px;font-size:48px;margin:0}
+.mini .testo{font-family:Georgia,serif;font-style:italic;color:var(--oro);font-size:19px;max-width:55%}
+#gCartella td{height:54px;font-size:22px;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;transition:background .15s}
+#gCartella td.vuota{cursor:default}
+#gCartella td.no{animation:trema .35s}
+@keyframes trema{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.righe-conta{display:flex;justify-content:space-around;margin:10px 0;font-size:14px}
+.righe-conta b{color:var(--oro);font-size:18px}
+.grida{font-size:30px!important;letter-spacing:1px;padding:20px!important}
+.grida.conferma{background:var(--oro)!important;color:var(--verde)!important;box-shadow:0 4px 0 #8f7024!important}
+.reazioni{display:flex;justify-content:space-between;gap:6px;margin-top:14px}
+.reazioni button{flex:1;font-size:28px;padding:8px 0;background:rgba(255,255,255,.08)}
+.esci{display:block;margin:18px auto 0;background:transparent;opacity:.6;font-size:13px}
+@media print{
+  body{background:#fff;color:#000}
+  #neve,header,.controlli,.festa,.nota,.toasts{display:none!important}
+  main{padding:0}
+  .griglia-cartelle{grid-template-columns:1fr 1fr;gap:8mm}
+  .cartella{break-inside:avoid;border:2px solid #000}
+  .cartella td.preso{background:none;color:#000}
+  .cartella input{border:0}
+}
+</style>
+</head>
+<body>
+<canvas id="neve"></canvas>
+<header>
+  <h1>🎄 Tombola di Natale</h1>
+  <nav>
+    <button class="tab attiva" data-vista="gioco">Gioco</button>
+    <button class="tab" data-vista="cartelle">Cartelle di carta</button>
+  </nav>
+</header>
+<main>
+  <section class="vista attiva" id="v-gioco">
+    <div class="gioco">
+      <div>
+        <div class="pannello" id="pStanza"></div>
+        <div class="pannello">
+          <div class="palla vuota" id="palla">?</div>
+          <div class="smorfia" id="smorfia"></div>
+          <div class="conta" id="conta"></div>
+          <button class="primario" id="btnEstrai">Estrai numero</button>
+          <div class="ultimi" id="ultimi"></div>
+          <div class="riga-btn">
+            <button id="btnAnnulla">↶ Annulla ultimo</button>
+            <button id="btnNuova">Nuova partita</button>
+          </div>
+          <div class="opz">
+            <label><input type="checkbox" id="optVoce"> Voce</label>
+            <label><input type="checkbox" id="optSmorfia"> Smorfia napoletana</label>
+          </div>
+          <p class="nota">Barra spaziatrice = estrai</p>
+        </div>
+        <div class="pannello">
+          <h2>Premi</h2>
+          <ul class="premi" id="premi"></ul>
+          <div id="avviso"></div>
+          <button id="btnManuale" style="margin-top:10px;width:100%">Assegna a mano</button>
+          <p class="nota" id="notaPremi"></p>
+        </div>
+      </div>
+      <div>
+        <div class="pannello"><div class="tabellone" id="tabellone"></div></div>
+        <div class="pannello" id="pGiocatori" style="display:none">
+          <h2>Giocatori <span id="nGiocatori"></span></h2>
+          <ul class="giocatori" id="giocatori"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="vista" id="v-cartelle">
+    <div class="controlli">
+      <label>Quante cartelle? <input type="number" id="numCartelle" min="1" max="60" value="6"></label>
+      <button class="oro" id="btnGenera">Crea cartelle</button>
+      <button id="btnStampa">🖨 Stampa</button>
+      <span class="nota" style="margin:0">Per chi gioca senza telefono: crea, scrivi i nomi, stampa. Funzionano anche senza internet (senza stanza).</span>
+    </div>
+    <div class="griglia-cartelle" id="cartelle"></div>
+  </section>
+</main>
+
+<section id="v-giocatore">
+  <h1>🎄 Tombola di Natale</h1>
+  <div id="gEntra" class="entra" style="display:none">
+    <input id="jCodice" maxlength="4" placeholder="CODICE" autocomplete="off">
+    <input id="jNome" maxlength="30" placeholder="Il tuo nome" autocomplete="off">
+    <button class="primario" id="jVai">Entra nella stanza</button>
+    <p class="nota" style="text-align:center" id="jErrore"></p>
+  </div>
+  <div id="gGioco" style="display:none">
+    <div class="chi-sono" id="gChi"></div>
+    <div class="mini"><div class="palla vuota" id="gPalla">?</div><div class="testo" id="gSmorfia">Aspetta il primo numero…</div></div>
+    <div class="ultimi" id="gUltimi"></div>
+    <div class="cartella" id="gCartella" style="margin-top:10px"></div>
+    <div class="righe-conta" id="gConta"></div>
+    <button class="primario grida" id="gGrida">GRIDA AMBO!</button>
+    <div class="reazioni" id="gReazioni"><button>😂</button><button>🎄</button><button>😱</button><button>🔥</button><button>👏</button><button>🎅</button></div>
+    <p class="nota" style="text-align:center">Tocca i numeri usciti per segnarli: nessuno lo fa per te!<br>Grida il premio prima degli altri… ma se sbagli c'è la penitenza 😈</p>
+    <button class="esci" id="gEsci">Esci dalla stanza</button>
+  </div>
+</section>
+
+<div class="festa" id="festa"><div><span id="festaTesto"></span><small id="festaChi"></small></div></div>
+<div class="modale" id="modale"><div class="box"><h3 id="mTitolo"></h3><div id="mQr"></div><p id="mLink" style="word-break:break-all"></p><button class="oro" id="mChiudi">Chiudi</button></div></div>
+<div class="toasts" id="toasts"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script>
+const SB_URL="https://fhsylvpysvouahykkwfa.supabase.co";
+const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZoc3lsdnB5c3ZvdWFoeWtrd2ZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3MjM1MDUsImV4cCI6MjExMzI5OTUwNX0.xFYW1aOVm3--n9MgcY5BRs6SVQmoVaMkgw2GgT-FQLU";
+let sb=null;try{if(window.supabase)sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){console.error(e)}
+
+const SMORFIA=["L'Italia","La bambina","La gatta","Il maiale","La mano","Quella che guarda a terra","Il vasetto","La Madonna","La figliolanza","I fagioli",
+"I topolini","Il soldato","Sant'Antonio","L'ubriaco","Il ragazzo","Il sedere","La disgrazia","Il sangue","La risata","La festa",
+"La donna nuda","Il pazzo","Lo scemo","Le guardie","Natale","Nannina","Il vaso da notte","Le poppe","Il padre dei bambini","Le palle del tenente",
+"Il padrone di casa","Il capitone","Gli anni di Cristo","La testa","L'uccellino","Le nacchere","Il monaco","Le botte","La corda al collo","La noia",
+"Il coltello","Il caffè","La donna al balcone","Le prigioni","Il vino buono","I soldi","Il morto","Il morto che parla","Il pezzo di carne","Il pane",
+"Il giardino","La mamma","Il vecchio","Il cappello","La musica","La caduta","Il gobbo","Il pacco","I peli","Si lamenta",
+"Il cacciatore","Il morto ammazzato","La sposa","La marsina","Il pianto","Le due zitelle","Il polpo nella chitarra","La zuppa cotta","Sottosopra","Il palazzo",
+"L'uomo da niente","La meraviglia","L'ospedale","La grotta","Pulcinella","La fontana","Le gambe delle donne","La bella ragazza","Il ladro","La bocca",
+"I fiori","La tavola imbandita","Il maltempo","La chiesa","Le anime del purgatorio","La bottega","I pidocchi","I caciocavalli","La vecchia","La paura"];
+const PREMI=[["ambo","Ambo",2],["terno","Terno",3],["quaterna","Quaterna",4],["cinquina","Cinquina",5],["tombola","Tombola",15]];
+const NOME_PREMIO=Object.fromEntries(PREMI.map(p=>[p[0],p[1]]));
+const $=id=>document.getElementById(id);
+const BASE=location.origin+location.pathname;
+function caso(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n}
+function mescola(arr){for(let i=arr.length-1;i>0;i--){const j=caso(i+1);[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function chiStr(v){return Array.isArray(v.chi)?v.chi.join(" e "):v.chi}
+function prossimoDa(vinti){return PREMI.find(p=>!vinti[p[0]])}
+function perRiga(righe,segnati,estratti){const s=new Set(segnati),e=new Set(estratti);return righe.map(r=>r.filter(x=>x&&s.has(x)&&e.has(x)).length)}
+function qualifica(righe,segnati,estratti,n){const pr=perRiga(righe,segnati,estratti);return n===15?pr.reduce((a,b)=>a+b,0)===15:Math.max(...pr)>=n}
+function tabellaCartella(righe,presi){return "<table>"+righe.map(r=>"<tr>"+r.map(x=>x?'<td data-n="'+x+'" class="'+(presi.has(x)?"preso":"")+'">'+x+"</td>":'<td class="vuota"></td>').join("")+"</tr>").join("")+"</table>"}
+function qrSvg(testo,cella){if(typeof qrcode!=="function")return "<p style='color:#222'>QR non disponibile (serve internet)</p>";const q=qrcode(0,"M");q.addData(testo);q.make();return q.createSvgTag(cella,2)}
+function toast(t,ms=4000){const d=document.createElement("div");d.className="toast";d.textContent=t;$("toasts").appendChild(d);setTimeout(()=>d.remove(),ms)}
+let festaTimer;
+function festa(titolo,sotto,falso,ms=7000){
+  $("festaTesto").textContent=titolo;$("festaChi").textContent=sotto||"";
+  $("festa").classList.toggle("falso",!!falso);$("festa").classList.add("on");
+  clearTimeout(festaTimer);festaTimer=setTimeout(()=>$("festa").classList.remove("on"),ms);
+}
+$("festa").onclick=()=>$("festa").classList.remove("on");
+function volante(emoji,nome){const d=document.createElement("div");d.className="volante";d.style.left=(5+Math.random()*85)+"vw";d.innerHTML=esc(emoji)+(nome?"<small>"+esc(nome)+"</small>":"");document.body.appendChild(d);setTimeout(()=>d.remove(),3600)}
+
+/* ---------- voce ---------- */
+let vocIt=null;
+function trovaVoce(){vocIt=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith("it"))||null}
+if("speechSynthesis" in window){trovaVoce();speechSynthesis.onvoiceschanged=trovaVoce}
+function parla(t){
+  if(!S.voce||!("speechSynthesis" in window))return;
+  const u=new SpeechSynthesisUtterance(t);u.lang="it-IT";if(vocIt)u.voice=vocIt;u.rate=.95;speechSynthesis.speak(u);
+}
+
+/* =====================================================================
+   TABELLONE (computer)
+   ===================================================================== */
+const CHIAVE="tombola-natale-v2";
+let S={estratti:[],cartelle:[],vinti:{},voce:true,smorfia:true,online:null};
+try{const s=JSON.parse(localStorage.getItem(CHIAVE));if(s&&Array.isArray(s.estratti))S=Object.assign(S,s)}catch(e){}
+function salva(){localStorage.setItem(CHIAVE,JSON.stringify(S))}
+const G=new Map(); // giocatori della stanza
+let canaleHost=null,inAttesa=null,animando=false;
+
+const celle={};
+function costruisciTabellone(){
+  const t=$("tabellone");
+  for(let br=0;br<3;br++)for(let bc=0;bc<2;bc++){
+    const b=document.createElement("div");b.className="blocco";
+    for(let r=0;r<3;r++)for(let c=0;c<5;c++){
+      const n=(br*3+r)*10+bc*5+c+1;
+      const d=document.createElement("div");d.className="cella";d.textContent=n;d.title=SMORFIA[n-1];
+      celle[n]=d;b.appendChild(d);
+    }
+    t.appendChild(b);
+  }
+}
+
+function frase(n){return String(n)+(S.smorfia?". "+SMORFIA[n-1]:"")}
+async function estrai(){
+  if(animando)return;
+  if(S.estratti.length>=90)return;
+  animando=true;$("btnEstrai").disabled=true;
+  const p=$("palla");p.classList.remove("vuota");p.classList.add("gira");$("smorfia").textContent="";
+  const iv=setInterval(()=>{p.textContent=1+caso(90)},70);
+  const inizio=Date.now();
+  let n;
+  if(S.online){
+    const {data,error}=await sb.rpc("tombola_estrai",{p_codice:S.online.codice,p_segreto:S.online.segreto});
+    if(error){clearInterval(iv);p.classList.remove("gira");animando=false;toast("Errore di connessione: riprova");render();return}
+    n=data;
+  }else{
+    const u=new Set(S.estratti);const r=[];for(let i=1;i<=90;i++)if(!u.has(i))r.push(i);n=r[caso(r.length)];
+  }
+  await new Promise(r=>setTimeout(r,Math.max(0,900-(Date.now()-inizio))));
+  clearInterval(iv);p.classList.remove("gira");
+  if(n&&!S.estratti.includes(n))S.estratti.push(n);
+  animando=false;
+  if(inAttesa){S.estratti=inAttesa.estratti;S.vinti=inAttesa.vinti;inAttesa=null}
+  salva();render();
+  let f=n?frase(n):"";
+  if(!S.online){const cand=candidati();if(cand)f+=". Attenzione! "+cand.premio[1]+" per "+cand.lista.map(nomeCartella).join(", ")}
+  parla(f);
+}
+async function annulla(){
+  if(animando||!S.estratti.length)return;
+  if(S.online){
+    const {error}=await sb.rpc("tombola_annulla",{p_codice:S.online.codice,p_segreto:S.online.segreto});
+    if(error)return toast("Errore di connessione");
+    await ricaricaStanza();return;
+  }
+  S.estratti.pop();
+  for(const k in S.vinti)if(S.vinti[k].alNumero>S.estratti.length)delete S.vinti[k];
+  salva();render();
+}
+async function nuovaPartita(){
+  if(S.estratti.length&&!confirm("Iniziare una nuova partita? Numeri estratti e premi vengono azzerati"+(S.online?" (anche sui telefoni; i giocatori restano nella stanza)":"")+"."))return;
+  if(S.online){
+    const {error}=await sb.rpc("tombola_nuova_partita",{p_codice:S.online.codice,p_segreto:S.online.segreto});
+    if(error)return toast("Errore di connessione");
+    await ricaricaStanza();return;
+  }
+  S.estratti=[];S.vinti={};salva();render();
+}
+
+/* --- premi senza stanza (cartelle di carta generate qui) --- */
+function nomeCartella(c){return "cartella "+c.id+(c.nome?" ("+c.nome+")":"")}
+function candidati(){
+  const p=prossimoDa(S.vinti);if(!p||!S.cartelle.length)return null;
+  const lista=S.cartelle.filter(c=>qualifica(c.righe,S.estratti,S.estratti,p[2]));
+  return lista.length?{premio:p,lista}:null;
+}
+async function assegna(chi){
+  const p=prossimoDa(S.vinti);if(!p)return;
+  if(S.online){
+    const {error}=await sb.rpc("tombola_assegna_manuale",{p_codice:S.online.codice,p_segreto:S.online.segreto,p_nome:chi});
+    if(error)toast("Errore di connessione");
+    return; // l'evento arriva dal server
+  }
+  S.vinti[p[0]]={chi,alNumero:S.estratti.length};salva();render();
+  parla(p[1]+" a "+chi+"!");festa(p[1].toUpperCase()+"!",chi);
+}
+
+/* --- stanza --- */
+async function creaStanza(){
+  if(!sb)return alert("Per creare la stanza serve internet.");
+  if(S.estratti.length&&!confirm("Creando la stanza la partita in corso sul computer si azzera. Continuare?"))return;
+  const {data,error}=await sb.rpc("tombola_crea_stanza");
+  if(error)return alert("Non riesco a creare la stanza: controlla la connessione.");
+  S.online={codice:data.codice,segreto:data.segreto};S.estratti=[];S.vinti={};salva();
+  await collegaHost();
+}
+function chiudiStanza(){
+  if(!confirm("Chiudere la stanza? I telefoni non riceveranno più i numeri."))return;
+  if(canaleHost)sb.removeChannel(canaleHost);canaleHost=null;
+  S.online=null;S.estratti=[];S.vinti={};G.clear();salva();render();
+}
+async function ricaricaStanza(){
+  if(!S.online)return;
+  const {data,error}=await sb.from("tombola_stanze").select("estratti,vinti").eq("codice",S.online.codice).maybeSingle();
+  if(error)return;
+  if(!data){toast("La stanza non esiste più");S.online=null;salva();render();return}
+  S.estratti=data.estratti;S.vinti=data.vinti;salva();
+  const g=await sb.from("tombola_giocatori").select("id,nome,cartella,segnati").eq("codice",S.online.codice).order("creato");
+  if(!g.error){G.clear();g.data.forEach(x=>G.set(x.id,x))}
+  render();
+}
+async function collegaHost(){
+  if(!sb||!S.online)return render();
+  await ricaricaStanza();
+  if(!S.online)return;
+  const cod=S.online.codice;
+  if(canaleHost)sb.removeChannel(canaleHost);
+  canaleHost=sb.channel("host-"+cod)
+    .on("postgres_changes",{event:"UPDATE",schema:"public",table:"tombola_stanze",filter:"codice=eq."+cod},pl=>{
+      if(animando){inAttesa=pl.new;return}
+      S.estratti=pl.new.estratti;S.vinti=pl.new.vinti;salva();render();
+    })
+    .on("postgres_changes",{event:"*",schema:"public",table:"tombola_giocatori",filter:"codice=eq."+cod},pl=>{
+      if(pl.eventType==="DELETE")G.delete(pl.old.id);else G.set(pl.new.id,pl.new);
+      renderGiocatori();
+    })
+    .on("postgres_changes",{event:"DELETE",schema:"public",table:"tombola_giocatori"},pl=>{if(G.delete(pl.old.id))renderGiocatori()})
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"tombola_eventi",filter:"codice=eq."+cod},pl=>eventoHost(pl.new))
+    .subscribe();
+  render();
+}
+function eventoHost(e){
+  if(e.tipo==="entra")toast("👋 "+e.nome+" è entrato nella stanza");
+  else if(e.tipo==="reazione")volante(e.testo,e.nome);
+  else if(e.tipo==="dichiara"){
+    const pn=NOME_PREMIO[e.premio]||e.premio;
+    if(e.esito==="vinto"||e.esito==="pari"){
+      festa(pn.toUpperCase()+"!",e.nome+(e.esito==="pari"?" (pari merito)":""),false,e.premio==="tombola"?15000:7000);
+      parla(pn+" per "+e.nome+"!");
+    }else if(e.esito==="falso"){
+      festa("Falso allarme!",e.nome+" ha gridato "+pn.toLowerCase()+"… ma non ce l'ha!\nPenitenza: "+e.testo,true,10000);
+      parla("Falso allarme! "+e.nome+", penitenza: "+e.testo);
+    }
+  }
+}
+function renderStanza(){
+  const p=$("pStanza");
+  if(!S.online){
+    p.innerHTML='<h2>Gioca con i telefoni</h2><button class="oro" id="btnCrea" style="width:100%;font-size:18px;padding:12px">📱 Crea una stanza</button><p class="nota">Ognuno entra dal suo telefono e riceve una cartella. Senza stanza giochi solo da questo computer (con le cartelle di carta).</p>';
+    $("btnCrea").onclick=creaStanza;return;
+  }
+  const link=BASE+"?stanza="+S.online.codice;
+  p.innerHTML='<h2>Stanza</h2><div class="codice">'+esc(S.online.codice)+'</div><div class="qr-piccolo" id="qrPic" title="Ingrandisci">'+qrSvg(link,3)+'</div><div class="link-stanza">Inquadra il QR o vai su<br><b>'+esc(link)+'</b></div><div class="riga-btn"><button id="btnQrGrande">QR grande</button><button id="btnChiudiStanza">Chiudi stanza</button></div>';
+  const apri=()=>{$("mTitolo").textContent="Stanza "+S.online.codice;$("mQr").innerHTML=qrSvg(link,8);$("mLink").textContent=link;$("modale").classList.add("on")};
+  $("qrPic").onclick=apri;$("btnQrGrande").onclick=apri;$("btnChiudiStanza").onclick=chiudiStanza;
+}
+function renderGiocatori(){
+  const box=$("pGiocatori");box.style.display=S.online?"block":"none";
+  if(!S.online)return;
+  const pros=prossimoDa(S.vinti);
+  $("nGiocatori").textContent="("+G.size+")";
+  const righe=[...G.values()].map(g=>{
+    const pr=perRiga(g.cartella,g.segnati,S.estratti);const tot=pr.reduce((a,b)=>a+b,0);const best=Math.max(...pr);
+    let caldo="";
+    if(pros){const manca=pros[2]===15?15-tot:pros[2]-best;if(manca===1)caldo='<span class="caldo">🔥 a un passo!</span>'}
+    return '<li><span class="nome">'+esc(g.nome)+'</span>'+caldo+'<span class="prog">riga '+best+'/5 · tot '+tot+'/15</span><button data-id="'+g.id+'" title="Togli dalla stanza">✕</button></li>';
+  });
+  $("giocatori").innerHTML=righe.join("")||'<li class="nota">Ancora nessuno… fate inquadrare il QR!</li>';
+  $("giocatori").querySelectorAll("button[data-id]").forEach(b=>b.onclick=async()=>{
+    const g=G.get(b.dataset.id);if(!g||!confirm("Togliere "+g.nome+" dalla stanza?"))return;
+    await sb.rpc("tombola_rimuovi_giocatore",{p_codice:S.online.codice,p_segreto:S.online.segreto,p_id:g.id});
+    G.delete(g.id);renderGiocatori();
+  });
+  // suspense: qualcuno ha già il premio ma non l'ha gridato
+  const sus=$("suspense");
+  if(sus){
+    const qualcuno=pros&&[...G.values()].some(g=>qualifica(g.cartella,g.segnati,S.estratti,pros[2]));
+    sus.style.display=qualcuno?"block":"none";
+    if(qualcuno)sus.textContent="👀 Qualcuno ha già fatto "+pros[1].toLowerCase()+"… ma non l'ha ancora gridato!";
+  }
+}
+
+/* --- cartelle di carta --- */
+function nuovaCartella(id){
+  let righe;
+  do{righe=[0,1,2].map(()=>mescola([0,1,2,3,4,5,6,7,8]).slice(0,5))}
+  while(![0,1,2,3,4,5,6,7,8].every(c=>righe.some(r=>r.includes(c))));
+  const g=[0,1,2].map(()=>Array(9).fill(null));
+  for(let c=0;c<9;c++){
+    const quali=[0,1,2].filter(r=>righe[r].includes(c));
+    const min=c===0?1:c*10,max=c===8?90:c*10+9;
+    const pool=[];for(let i=min;i<=max;i++)pool.push(i);
+    const nums=mescola(pool).slice(0,quali.length).sort((a,b)=>a-b);
+    quali.forEach((r,i)=>g[r][c]=nums[i]);
+  }
+  return {id,nome:"",righe:g};
+}
+function generaCartelle(){
+  const n=Math.max(1,Math.min(60,parseInt($("numCartelle").value)||6));
+  if(S.cartelle.length&&!confirm("Sostituire le cartelle esistenti con "+n+" cartelle nuove?"))return;
+  const vecchi=S.cartelle.map(c=>c.nome);
+  S.cartelle=[];for(let i=1;i<=n;i++){const c=nuovaCartella(i);c.nome=vecchi[i-1]||"";S.cartelle.push(c)}
+  salva();render();
+}
+function renderCartelle(){
+  const usciti=new Set(S.estratti);const box=$("cartelle");box.innerHTML="";
+  if(!S.cartelle.length){box.innerHTML='<p class="nota">Nessuna cartella di carta. Scegli quante ne servono e premi «Crea cartelle».</p>';return}
+  for(const c of S.cartelle){
+    const d=document.createElement("div");d.className="cartella";
+    d.innerHTML='<div class="testa"><span>N° '+c.id+'</span></div>'+tabellaCartella(c.righe,usciti);
+    const inp=document.createElement("input");inp.placeholder="Nome giocatore";inp.value=c.nome;
+    inp.oninput=()=>{c.nome=inp.value;salva()};
+    d.querySelector(".testa").appendChild(inp);box.appendChild(d);
+  }
+}
+
+function render(){
+  renderStanza();
+  const ult=S.estratti[S.estratti.length-1];const usciti=new Set(S.estratti);
+  for(let i=1;i<=90;i++)celle[i].className="cella"+(usciti.has(i)?" uscito":"")+(i===ult?" ultimo":"");
+  const p=$("palla");
+  if(!animando){
+    if(ult){p.textContent=ult;p.classList.remove("vuota");$("smorfia").textContent=S.smorfia?SMORFIA[ult-1]:""}
+    else{p.textContent="?";p.classList.add("vuota");$("smorfia").textContent=""}
+  }
+  $("conta").textContent="Estratti: "+S.estratti.length+" / 90";
+  $("btnEstrai").disabled=animando||S.estratti.length>=90;
+  $("btnEstrai").textContent=S.estratti.length>=90?"Finiti i numeri!":"Estrai numero";
+  $("btnAnnulla").disabled=!S.estratti.length;
+  $("ultimi").innerHTML=S.estratti.slice(-7,-1).reverse().map(n=>"<span>"+n+"</span>").join("");
+  $("optVoce").checked=S.voce;$("optSmorfia").checked=S.smorfia;
+  const pros=prossimoDa(S.vinti);
+  $("premi").innerHTML=PREMI.map(pr=>{
+    const v=S.vinti[pr[0]];
+    return '<li class="'+(pros&&pr[0]===pros[0]?"prossimo":"")+'"><b>'+pr[1]+'</b><span class="chi">'+(v?"🏆 "+esc(chiStr(v))+" <small>(al "+v.alNumero+"° numero)</small>":"—")+"</span></li>";
+  }).join("");
+  const av=$("avviso");av.innerHTML="";
+  if(S.online){
+    av.innerHTML='<div class="suspense" id="suspense" style="display:none"></div>';
+    $("notaPremi").textContent="Con la stanza i premi si vincono gridandoli dal telefono. «Assegna a mano» serve per chi gioca con la cartella di carta.";
+  }else{
+    $("notaPremi").textContent="Le cartelle di carta create qui vengono controllate da sole. Per cartelle comprate usa «Assegna a mano».";
+    const cand=candidati();
+    if(cand){
+      av.innerHTML='<div class="avviso">🎉 '+cand.premio[1]+"! "+esc(cand.lista.map(nomeCartella).join(", "))+'<button class="oro" id="btnConferma">Assegna '+cand.premio[1]+"</button></div>";
+      $("btnConferma").onclick=()=>assegna(cand.lista.map(c=>c.nome||("cartella "+c.id)).join(" e "));
+    }
+  }
+  $("btnManuale").disabled=!pros;
+  $("btnManuale").textContent=pros?"Assegna a mano: "+pros[1]:"Tutti i premi assegnati";
+  renderGiocatori();
+  renderCartelle();
+}
+
+function avviaHost(){
+  costruisciTabellone();
+  $("btnEstrai").onclick=estrai;$("btnAnnulla").onclick=annulla;$("btnNuova").onclick=nuovaPartita;
+  $("btnGenera").onclick=generaCartelle;$("btnStampa").onclick=()=>window.print();
+  $("btnManuale").onclick=()=>{const p=prossimoDa(S.vinti);if(!p)return;const chi=prompt("Chi ha fatto "+p[1].toLowerCase()+"?");if(chi&&chi.trim())assegna(chi.trim())};
+  $("optVoce").onchange=e=>{S.voce=e.target.checked;salva()};
+  $("optSmorfia").onchange=e=>{S.smorfia=e.target.checked;salva();render()};
+  $("mChiudi").onclick=()=>$("modale").classList.remove("on");
+  document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("attiva",x===b));
+    document.querySelectorAll(".vista").forEach(v=>v.classList.toggle("attiva",v.id==="v-"+b.dataset.vista));
+  });
+  document.addEventListener("keydown",e=>{
+    if(e.target.tagName==="INPUT")return;
+    if(e.code==="Space"||e.code==="Enter"){e.preventDefault();if($("v-gioco").classList.contains("attiva"))estrai()}
+  });
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.online)ricaricaStanza()});
+  if(S.online)collegaHost();else render();
+}
+
+/* =====================================================================
+   TELEFONO
+   ===================================================================== */
+const CHIAVE_G="tombola-giocatore-v1";
+let io=null,stanza={estratti:[],vinti:{}},canaleG=null,segnati=new Set(),confermaTimer=null;
+
+function avviaGiocatore(codiceUrl){
+  document.body.classList.add("giocatore");
+  try{io=JSON.parse(localStorage.getItem(CHIAVE_G))}catch(e){}
+  if(io&&codiceUrl&&io.codice!==codiceUrl)io=null;
+  $("jCodice").value=codiceUrl||"";
+  $("jVai").onclick=entra;
+  $("jNome").addEventListener("keydown",e=>{if(e.key==="Enter")entra()});
+  $("gCartella").onclick=tocca;
+  $("gGrida").onclick=grida;
+  $("gReazioni").onclick=e=>{const em=e.target.textContent;if(e.target.tagName!=="BUTTON"||!io)return;volante(em);sb.rpc("tombola_reazione",{p_id:io.id,p_segreto:io.segreto,p_emoji:em})};
+  $("gEsci").onclick=()=>{if(confirm("Uscire dalla stanza? Perderai la tua cartella.")){localStorage.removeItem(CHIAVE_G);location.href=BASE+"?stanza="+(io?io.codice:"")}};
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&io)caricaGiocatore()});
+  if(!sb){mostraEntra("Serve internet per giocare col telefono.");return}
+  if(io)caricaGiocatore();else mostraEntra();
+}
+function mostraEntra(err){
+  $("gGioco").style.display="none";$("gEntra").style.display="flex";$("jErrore").textContent=err||"";
+  ($("jCodice").value?$("jNome"):$("jCodice")).focus();
+}
+async function entra(){
+  const codice=$("jCodice").value.trim().toUpperCase(),nome=$("jNome").value.trim();
+  if(codice.length!==4)return mostraEntra("Scrivi il codice di 4 lettere che vedi sul tabellone.");
+  if(!nome)return mostraEntra("Scrivi il tuo nome.");
+  $("jVai").disabled=true;
+  const {data,error}=await sb.rpc("tombola_unisciti",{p_codice:codice,p_nome:nome});
+  $("jVai").disabled=false;
+  if(error){
+    const m=error.message||"";
+    return mostraEntra(m.includes("stanza_inesistente")?"Questa stanza non esiste. Controlla il codice!":m.includes("stanza_piena")?"La stanza è piena.":"Problema di connessione, riprova.");
+  }
+  io={id:data.id,segreto:data.segreto,codice:data.codice};
+  localStorage.setItem(CHIAVE_G,JSON.stringify(io));
+  history.replaceState(null,"",BASE+"?stanza="+io.codice);
+  caricaGiocatore();
+}
+async function caricaGiocatore(){
+  const [g,s]=await Promise.all([
+    sb.from("tombola_giocatori").select("id,nome,cartella,segnati").eq("id",io.id).maybeSingle(),
+    sb.from("tombola_stanze").select("estratti,vinti").eq("codice",io.codice).maybeSingle()
+  ]);
+  if(g.error||s.error){toast("Problema di connessione…");return}
+  if(!g.data||!s.data){localStorage.removeItem(CHIAVE_G);const c=io.codice;io=null;$("jCodice").value=s.data?c:"";return mostraEntra(s.data?"Sei stato tolto dalla stanza: rientra col tuo nome.":"La stanza è stata chiusa.")}
+  io.nome=g.data.nome;io.cartella=g.data.cartella;segnati=new Set(g.data.segnati);stanza=s.data;
+  $("gEntra").style.display="none";$("gGioco").style.display="block";
+  $("gChi").innerHTML="Stanza <b>"+esc(io.codice)+"</b> · "+esc(io.nome);
+  renderGiocatore();
+  if(!canaleG){
+    canaleG=sb.channel("g-"+io.id)
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"tombola_stanze",filter:"codice=eq."+io.codice},pl=>{
+        const prima=stanza.estratti.length;stanza=pl.new;
+        if(stanza.estratti.length>prima&&navigator.vibrate)navigator.vibrate(80);
+        renderGiocatore(stanza.estratti.length>prima);
+      })
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"tombola_giocatori",filter:"id=eq."+io.id},pl=>{segnati=new Set(pl.new.segnati);renderGiocatore()})
+      .on("postgres_changes",{event:"DELETE",schema:"public",table:"tombola_giocatori"},pl=>{if(pl.old.id===io.id)caricaGiocatore()})
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"tombola_eventi",filter:"codice=eq."+io.codice},pl=>eventoGiocatore(pl.new))
+      .subscribe();
+  }
+}
+function renderGiocatore(nuovo){
+  const e=stanza.estratti,ult=e[e.length-1];
+  const p=$("gPalla");
+  if(ult){p.textContent=ult;p.classList.remove("vuota");$("gSmorfia").textContent=SMORFIA[ult-1];if(nuovo){p.style.animation="none";p.offsetHeight;p.style.animation="pop .5s"}}
+  else{p.textContent="?";p.classList.add("vuota");$("gSmorfia").textContent="Aspetta il primo numero…"}
+  $("gUltimi").innerHTML=e.slice(-6,-1).reverse().map(n=>"<span>"+n+"</span>").join("");
+  $("gCartella").innerHTML=tabellaCartella(io.cartella,segnati);
+  const pr=perRiga(io.cartella,[...segnati],e);
+  $("gConta").innerHTML=pr.map((n,i)=>"<span>Riga "+(i+1)+": <b>"+n+"</b>/5</span>").join("")+"<span>Tot: <b>"+pr.reduce((a,b)=>a+b,0)+"</b>/15</span>";
+  const pros=prossimoDa(stanza.vinti);const b=$("gGrida");
+  if(!b.classList.contains("conferma")){b.textContent=pros?"GRIDA "+pros[1].toUpperCase()+"!":"Partita finita 🎉";b.disabled=!pros}
+}
+async function tocca(ev){
+  const td=ev.target.closest("td");const n=td&&+td.dataset.n;if(!n)return;
+  const on=!segnati.has(n);
+  if(on&&!stanza.estratti.includes(n)){td.classList.remove("no");td.offsetWidth;td.classList.add("no");toast("Il "+n+" non è ancora uscito!",2000);return}
+  on?segnati.add(n):segnati.delete(n);renderGiocatore();
+  if(navigator.vibrate)navigator.vibrate(20);
+  const {data,error}=await sb.rpc("tombola_segna",{p_id:io.id,p_segreto:io.segreto,p_numero:n,p_on:on});
+  if(error||data!=="ok"){on?segnati.delete(n):segnati.add(n);renderGiocatore();toast(error?"Problema di connessione":"Il "+n+" non è ancora uscito!",2000)}
+}
+async function grida(){
+  const b=$("gGrida");const pros=prossimoDa(stanza.vinti);if(!pros)return;
+  if(!b.classList.contains("conferma")){
+    b.classList.add("conferma");b.textContent="Sicuro? Tocca ancora: "+pros[1].toUpperCase()+"!";
+    clearTimeout(confermaTimer);confermaTimer=setTimeout(()=>{b.classList.remove("conferma");renderGiocatore()},3000);
+    return;
+  }
+  clearTimeout(confermaTimer);b.classList.remove("conferma");b.disabled=true;b.textContent="…";
+  const {data,error}=await sb.rpc("tombola_dichiara",{p_id:io.id,p_segreto:io.segreto});
+  b.disabled=false;renderGiocatore();
+  if(error)return toast("Problema di connessione, riprova!");
+  if(data.esito==="vinto")festa(data.premio.toUpperCase()+"!","Bravissimo, l'hai fatto tu! 🏆",false,6000);
+  else if(data.esito==="pari")festa(data.premio.toUpperCase()+"!","Pari merito! 🏆",false,6000);
+  else if(data.esito==="falso")festa("Falso allarme! 😈","Non hai "+data.premio.toLowerCase()+"…\nPenitenza: "+data.testo,true,9000);
+}
+function eventoGiocatore(e){
+  if(!io||e.nome===io.nome&&e.tipo==="dichiara")return; // il proprio esito lo mostra grida()
+  const pn=NOME_PREMIO[e.premio]||e.premio;
+  if(e.tipo==="dichiara"&&(e.esito==="vinto"||e.esito==="pari"))toast("🏆 "+e.nome+" ha fatto "+pn.toUpperCase()+"!",5000);
+  else if(e.tipo==="dichiara"&&e.esito==="falso")toast("😈 Falso allarme di "+e.nome+"! Penitenza: "+e.testo,7000);
+  else if(e.tipo==="reazione")volante(e.testo,e.nome);
+  else if(e.tipo==="nuova"){toast("🎄 Nuova partita! Si ricomincia",5000)}
+}
+
+/* ---------- neve ---------- */
+(function neve(){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const cv=$("neve"),ctx=cv.getContext("2d");let W,H;
+  const fiocchi=Array.from({length:60},()=>({x:Math.random(),y:Math.random(),r:1+Math.random()*2.5,v:.0005+Math.random()*.001,o:Math.random()*6}));
+  function dim(){W=cv.width=innerWidth;H=cv.height=innerHeight}dim();addEventListener("resize",dim);
+  (function loop(t){
+    ctx.clearRect(0,0,W,H);ctx.fillStyle="rgba(255,255,255,.7)";
+    for(const f of fiocchi){f.y+=f.v;if(f.y>1)f.y=-.02;const x=(f.x+Math.sin(t/2000+f.o)*.01)*W;ctx.beginPath();ctx.arc(x,f.y*H,f.r,0,7);ctx.fill()}
+    requestAnimationFrame(loop);
+  })(0);
+})();
+
+/* ---------- avvio ---------- */
+const qs=new URLSearchParams(location.search);
+if(qs.has("stanza")||qs.has("gioca"))avviaGiocatore((qs.get("stanza")||"").toUpperCase().slice(0,4));
+else avviaHost();
+</script>
+</body>
+</html>
