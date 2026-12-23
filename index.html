@@ -44,6 +44,7 @@ main{position:relative;z-index:1;padding:0 22px 22px}
 .cella.ultimo{background:var(--oro);color:var(--verde);animation:pop .5s}
 @keyframes pop{0%{transform:scale(1.5)}100%{transform:scale(1)}}
 .premi{list-style:none;margin:0;padding:0}
+.scelta-premi{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0 0 10px;font-size:14px}
 .premi li{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;font-size:15px}
 .premi li.prossimo{background:rgba(232,193,90,.15);outline:1px solid var(--oro)}
 .premi li b{font-family:Georgia,serif;font-size:17px}
@@ -224,6 +225,7 @@ body.giocatore #v-giocatore{display:block}
         </div>
         <div class="pannello">
           <h2>Premi</h2>
+          <div class="opz scelta-premi" id="sceltaPremi" title="Scegli quali premi si possono vincere"></div>
           <ul class="premi" id="premi"></ul>
           <div id="avviso"></div>
           <button id="btnManuale" style="margin-top:10px;width:100%">Assegna a mano</button>
@@ -297,7 +299,8 @@ const SMORFIA=["L'Italia","La bambina","La gatta","Il maiale","La mano","Quella 
 "Il cacciatore","Il morto ammazzato","La sposa","La marsina","Il pianto","Le due zitelle","Il polpo nella chitarra","La zuppa cotta","Sottosopra","Il palazzo",
 "L'uomo da niente","La meraviglia","L'ospedale","La grotta","Pulcinella","La fontana","Le gambe delle donne","La bella ragazza","Il ladro","La bocca",
 "I fiori","La tavola imbandita","Il maltempo","La chiesa","Le anime del purgatorio","La bottega","I pidocchi","I caciocavalli","La vecchia","La paura"];
-const PREMI=[["terno","Terno",3],["cinquina","Cinquina",5],["tombola","Tombola",15]];
+const PREMI=[["ambo","Ambo",2],["terno","Terno",3],["quaterna","Quaterna",4],["cinquina","Cinquina",5],["tombola","Tombola",15]];
+const PREMI_DEF=["terno","cinquina","tombola"];
 const NOME_PREMIO=Object.fromEntries(PREMI.map(p=>[p[0],p[1]]));
 const $=id=>document.getElementById(id);
 const BASE=location.origin+location.pathname;
@@ -305,7 +308,8 @@ function caso(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0
 function mescola(arr){for(let i=arr.length-1;i>0;i--){const j=caso(i+1);[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function chiStr(v){return Array.isArray(v.chi)?v.chi.join(" e "):v.chi}
-function prossimoDa(vinti){return PREMI.find(p=>!vinti[p[0]])}
+function attiviDa(lista){const a=Array.isArray(lista)&&lista.length?lista:PREMI_DEF;return PREMI.filter(p=>a.includes(p[0]))}
+function prossimoDa(vinti,lista){return attiviDa(lista).find(p=>!vinti[p[0]])}
 function perRiga(righe,segnati,estratti){const s=new Set(segnati),e=new Set(estratti);return righe.map(r=>r.filter(x=>x&&s.has(x)&&e.has(x)).length)}
 function qualifica(righe,segnati,estratti,n){const pr=perRiga(righe,segnati,estratti);return n===15?pr.reduce((a,b)=>a+b,0)===15:Math.max(...pr)>=n}
 function tabellaCartella(righe,presi){return "<table>"+righe.map(r=>"<tr>"+r.map(x=>x?'<td data-n="'+x+'" class="'+(presi.has(x)?"preso":"")+'">'+x+"</td>":'<td class="vuota"></td>').join("")+"</tr>").join("")+"</table>"}
@@ -333,7 +337,7 @@ function parla(t){
    TABELLONE (computer)
    ===================================================================== */
 const CHIAVE="tombola-natale-v2";
-let S={estratti:[],cartelle:[],vinti:{},voce:true,smorfia:true,online:null};
+let S={estratti:[],cartelle:[],vinti:{},voce:true,smorfia:true,online:null,premi:PREMI_DEF.slice()};
 try{const s=JSON.parse(localStorage.getItem(CHIAVE));if(s&&Array.isArray(s.estratti))S=Object.assign(S,s)}catch(e){}
 function salva(){localStorage.setItem(CHIAVE,JSON.stringify(S))}
 const G=new Map(); // giocatori della stanza
@@ -403,12 +407,12 @@ async function nuovaPartita(){
 /* --- premi senza stanza (cartelle di carta generate qui) --- */
 function nomeCartella(c){return "cartella "+c.id+(c.nome?" ("+c.nome+")":"")}
 function candidati(){
-  const p=prossimoDa(S.vinti);if(!p||!S.cartelle.length)return null;
+  const p=prossimoDa(S.vinti,S.premi);if(!p||!S.cartelle.length)return null;
   const lista=S.cartelle.filter(c=>qualifica(c.righe,S.estratti,S.estratti,p[2]));
   return lista.length?{premio:p,lista}:null;
 }
 async function assegna(chi){
-  const p=prossimoDa(S.vinti);if(!p)return;
+  const p=prossimoDa(S.vinti,S.premi);if(!p)return;
   if(S.online){
     const {error}=await sb.rpc("tombola_assegna_manuale",{p_codice:S.online.codice,p_segreto:S.online.segreto,p_nome:chi});
     if(error)toast("Errore di connessione");
@@ -418,6 +422,16 @@ async function assegna(chi){
   parla(p[1]+" a "+chi+"!");festa(p[1].toUpperCase()+"!",chi);
 }
 
+async function cambiaPremi(){
+  const scelti=[...document.querySelectorAll("#sceltaPremi input:checked")].map(x=>x.dataset.k);
+  if(!scelti.length){toast("Serve almeno un premio!");return render()}
+  const prima=S.premi;S.premi=PREMI.map(p=>p[0]).filter(k=>scelti.includes(k));salva();render();
+  if(S.online){
+    const {error}=await sb.rpc("tombola_imposta_premi",{p_codice:S.online.codice,p_segreto:S.online.segreto,p_premi:S.premi});
+    if(error){S.premi=prima;salva();render();toast("Errore di connessione: premi non cambiati")}
+  }
+}
+
 /* --- stanza --- */
 async function creaStanza(){
   if(!sb)return alert("Per creare la stanza serve internet.");
@@ -425,6 +439,7 @@ async function creaStanza(){
   const {data,error}=await sb.rpc("tombola_crea_stanza");
   if(error)return alert("Non riesco a creare la stanza: controlla la connessione.");
   S.online={codice:data.codice,segreto:data.segreto};S.estratti=[];S.vinti={};salva();
+  await sb.rpc("tombola_imposta_premi",{p_codice:data.codice,p_segreto:data.segreto,p_premi:S.premi});
   await collegaHost();
 }
 function chiudiStanza(){
@@ -434,10 +449,10 @@ function chiudiStanza(){
 }
 async function ricaricaStanza(){
   if(!S.online)return;
-  const {data,error}=await sb.from("tombola_stanze").select("estratti,vinti,gioco,stato").eq("codice",S.online.codice).maybeSingle();
+  const {data,error}=await sb.from("tombola_stanze").select("estratti,vinti,gioco,stato,premi").eq("codice",S.online.codice).maybeSingle();
   if(error)return;
   if(!data){toast("La stanza non esiste più");S.online=null;salva();render();return}
-  S.estratti=data.estratti;S.vinti=data.vinti;ST={gioco:data.gioco,stato:data.stato};salva();
+  S.estratti=data.estratti;S.vinti=data.vinti;if(data.premi)S.premi=data.premi;ST={gioco:data.gioco,stato:data.stato};salva();
   const g=await sb.from("tombola_giocatori").select("id,nome,cartella,segnati,punti").eq("codice",S.online.codice).order("creato");
   if(!g.error){G.clear();g.data.forEach(x=>G.set(x.id,x))}
   await ricaricaRisposte();
@@ -453,7 +468,7 @@ async function collegaHost(){
     .on("postgres_changes",{event:"UPDATE",schema:"public",table:"tombola_stanze",filter:"codice=eq."+cod},pl=>{
       applicaStato({gioco:pl.new.gioco,stato:pl.new.stato});
       if(animando){inAttesa=pl.new;return}
-      S.estratti=pl.new.estratti;S.vinti=pl.new.vinti;salva();render();
+      S.estratti=pl.new.estratti;S.vinti=pl.new.vinti;if(pl.new.premi)S.premi=pl.new.premi;salva();render();
     })
     .on("postgres_changes",{event:"*",schema:"public",table:"tombola_giocatori",filter:"codice=eq."+cod},pl=>{
       if(pl.eventType==="DELETE")G.delete(pl.old.id);else G.set(pl.new.id,pl.new);
@@ -499,7 +514,7 @@ function renderStanza(){
 function renderGiocatori(){
   const box=$("pGiocatori");box.style.display=S.online?"block":"none";
   if(!S.online)return;
-  const pros=prossimoDa(S.vinti);
+  const pros=prossimoDa(S.vinti,S.premi);
   $("nGiocatori").textContent="("+G.size+")";
   const righe=[...G.values()].map(g=>{
     const pr=perRiga(g.cartella,g.segnati,S.estratti);const tot=pr.reduce((a,b)=>a+b,0);const best=Math.max(...pr);
@@ -572,8 +587,9 @@ function render(){
   $("btnAnnulla").disabled=!S.estratti.length;
   $("ultimi").innerHTML=S.estratti.slice(-7,-1).reverse().map(n=>"<span>"+n+"</span>").join("");
   $("optVoce").checked=S.voce;$("optSmorfia").checked=S.smorfia;
-  const pros=prossimoDa(S.vinti);
-  $("premi").innerHTML=PREMI.map(pr=>{
+  const pros=prossimoDa(S.vinti,S.premi);
+  $("sceltaPremi").innerHTML=PREMI.map(pr=>'<label><input type="checkbox" data-k="'+pr[0]+'"'+(S.premi.includes(pr[0])?" checked":"")+"> "+pr[1]+"</label>").join("");
+  $("premi").innerHTML=attiviDa(S.premi).map(pr=>{
     const v=S.vinti[pr[0]];
     return '<li class="'+(pros&&pr[0]===pros[0]?"prossimo":"")+'"><b>'+pr[1]+'</b><span class="chi">'+(v?"🏆 "+esc(chiStr(v))+" <small>(al "+v.alNumero+"° numero)</small>":"—")+"</span></li>";
   }).join("");
@@ -599,7 +615,8 @@ function avviaHost(){
   costruisciTabellone();
   $("btnEstrai").onclick=estrai;$("btnAnnulla").onclick=annulla;$("btnNuova").onclick=nuovaPartita;
   $("btnGenera").onclick=generaCartelle;$("btnStampa").onclick=()=>window.print();
-  $("btnManuale").onclick=()=>{const p=prossimoDa(S.vinti);if(!p)return;const chi=prompt("Chi ha fatto "+p[1].toLowerCase()+"?");if(chi&&chi.trim())assegna(chi.trim())};
+  $("sceltaPremi").onchange=cambiaPremi;
+  $("btnManuale").onclick=()=>{const p=prossimoDa(S.vinti,S.premi);if(!p)return;const chi=prompt("Chi ha fatto "+p[1].toLowerCase()+"?");if(chi&&chi.trim())assegna(chi.trim())};
   $("optVoce").onchange=e=>{S.voce=e.target.checked;salva()};
   $("optSmorfia").onchange=e=>{S.smorfia=e.target.checked;salva();render()};
   $("mChiudi").onclick=()=>$("modale").classList.remove("on");
@@ -1049,7 +1066,7 @@ async function entra(){
 async function caricaGiocatore(){
   const [g,s]=await Promise.all([
     sb.from("tombola_giocatori").select("id,nome,cartella,segnati,punti").eq("id",io.id).maybeSingle(),
-    sb.from("tombola_stanze").select("estratti,vinti,gioco,stato").eq("codice",io.codice).maybeSingle()
+    sb.from("tombola_stanze").select("estratti,vinti,gioco,stato,premi").eq("codice",io.codice).maybeSingle()
   ]);
   if(g.error||s.error){toast("Problema di connessione…");return}
   if(!g.data||!s.data){localStorage.removeItem(CHIAVE_G);const c=io.codice;io=null;$("jCodice").value=s.data?c:"";return mostraEntra(s.data?"Sei stato tolto dalla stanza: rientra col tuo nome.":"La stanza è stata chiusa.")}
@@ -1083,7 +1100,7 @@ function renderGiocatore(nuovo){
   $("gCartella").innerHTML=tabellaCartella(io.cartella,segnati);
   const pr=perRiga(io.cartella,[...segnati],e);
   $("gConta").innerHTML=pr.map((n,i)=>"<span>Riga "+(i+1)+": <b>"+n+"</b>/5</span>").join("")+"<span>Tot: <b>"+pr.reduce((a,b)=>a+b,0)+"</b>/15</span>";
-  const pros=prossimoDa(stanza.vinti);const b=$("gGrida");
+  const pros=prossimoDa(stanza.vinti,stanza.premi);const b=$("gGrida");
   if(!b.classList.contains("conferma")){b.textContent=pros?"GRIDA "+pros[1].toUpperCase()+"!":"Partita finita 🎉";b.disabled=!pros}
 }
 async function tocca(ev){
@@ -1096,7 +1113,7 @@ async function tocca(ev){
   if(error||data!=="ok"){on?segnati.delete(n):segnati.add(n);renderGiocatore();toast(error?"Problema di connessione":"Il "+n+" non è ancora uscito!",2000)}
 }
 async function grida(){
-  const b=$("gGrida");const pros=prossimoDa(stanza.vinti);if(!pros)return;
+  const b=$("gGrida");const pros=prossimoDa(stanza.vinti,stanza.premi);if(!pros)return;
   if(!b.classList.contains("conferma")){
     b.classList.add("conferma");b.textContent="Sicuro? Tocca ancora: "+pros[1].toUpperCase()+"!";
     clearTimeout(confermaTimer);confermaTimer=setTimeout(()=>{b.classList.remove("conferma");renderGiocatore()},3000);
