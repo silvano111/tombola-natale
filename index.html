@@ -677,7 +677,7 @@ if(!S.quiz.fam1){
   DOMANDE_FAMIGLIA.forEach((d,k)=>{
     if(S.quiz.domande.some(x=>x.t===d.t))return;
     const pos=Math.min(S.quiz.domande.length,1+k*6);
-    S.quiz.domande.splice(pos,0,{...d,r:[...d.r]});
+    S.quiz.domande.splice(pos,0,d.r?{...d,r:[...d.r]}:{...d,imgs:[...d.imgs]});
   });
   S.quiz.fam1=1;
 }
@@ -720,6 +720,7 @@ const IDB={
 const urlCache=new Map();
 async function urlFoto(id){
   if(!id)return "";
+  if(id.startsWith("foto/"))return id; // foto pubblicate insieme alla pagina
   if(!urlCache.has(id)){const b=await IDB.get(id);urlCache.set(id,b?URL.createObjectURL(b):"")}
   return urlCache.get(id);
 }
@@ -738,7 +739,8 @@ function htmlFoto(st,risultato){
     let cls="q-foto c"+k,badge="",num="";
     if(risultato){
       const ok=String(k)===st.corretta;cls+=ok?" giusta":" ia";
-      badge='<span class="badge">'+(ok?"✅ VERA":"🤖 IA")+"</span>";
+      const ia=/\bIA\b/.test(st.testo);
+      badge='<span class="badge">'+(ok?(ia?"✅ VERA":"✅ GIUSTA"):(ia?"🤖 IA":"❌"))+"</span>";
       num='<span class="num">'+((st.conteggi||{})[k]||0)+"</span>";
     }
     return '<div class="'+cls+'"><img data-foto="'+(ids[k]||"")+'" alt="Foto '+LETTERE[k]+'">'+badge+'<div class="et"><span>'+SIMBOLI[k]+" Foto "+LETTERE[k]+"</span>"+num+"</div></div>";
