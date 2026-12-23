@@ -255,7 +255,7 @@ body.giocatore #v-giocatore{display:block}
       <div class="ultimi" id="gUltimi"></div>
       <div class="cartella" id="gCartella" style="margin-top:10px"></div>
       <div class="righe-conta" id="gConta"></div>
-      <button class="primario grida" id="gGrida">GRIDA AMBO!</button>
+      <button class="primario grida" id="gGrida">GRIDA TERNO!</button>
       <p class="nota" style="text-align:center">Tocca i numeri usciti per segnarli: nessuno lo fa per te!<br>Grida il premio prima degli altri… ma controlla bene prima di gridare!</p>
     </div>
     <div id="gQ" style="display:none"></div>
@@ -284,7 +284,7 @@ const SMORFIA=["L'Italia","La bambina","La gatta","Il maiale","La mano","Quella 
 "Il cacciatore","Il morto ammazzato","La sposa","La marsina","Il pianto","Le due zitelle","Il polpo nella chitarra","La zuppa cotta","Sottosopra","Il palazzo",
 "L'uomo da niente","La meraviglia","L'ospedale","La grotta","Pulcinella","La fontana","Le gambe delle donne","La bella ragazza","Il ladro","La bocca",
 "I fiori","La tavola imbandita","Il maltempo","La chiesa","Le anime del purgatorio","La bottega","I pidocchi","I caciocavalli","La vecchia","La paura"];
-const PREMI=[["ambo","Ambo",2],["terno","Terno",3],["quaterna","Quaterna",4],["cinquina","Cinquina",5],["tombola","Tombola",15]];
+const PREMI=[["terno","Terno",3],["cinquina","Cinquina",5],["tombola","Tombola",15]];
 const NOME_PREMIO=Object.fromEntries(PREMI.map(p=>[p[0],p[1]]));
 const $=id=>document.getElementById(id);
 const BASE=location.origin+location.pathname;
