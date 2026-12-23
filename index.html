@@ -726,11 +726,27 @@ async function urlFoto(id){
 }
 function caricaFoto(el){el.querySelectorAll("img[data-foto]").forEach(async im=>{const u=await urlFoto(im.dataset.foto);if(u)im.src=u})}
 // tutte e 4 le foto vengono ridotte allo stesso modo (e perdono i dati nascosti), così nessuna "si tradisce"
+// taglia le bande nere (screenshot del telefono): righe/colonne quasi tutte nere ai bordi
+function bordiNeri(img){
+  const w=Math.min(400,img.width),h=Math.round(img.height*w/img.width);
+  const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.drawImage(img,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data;
+  const nera=(x,y)=>{const i=(y*w+x)*4;return d[i]+d[i+1]+d[i+2]<45};
+  const rigaNera=y=>{let n=0;for(let x=0;x<w;x+=2)if(nera(x,y))n++;return n>=w/2*.97};
+  const colNera=x=>{let n=0;for(let y=0;y<h;y+=2)if(nera(x,y))n++;return n>=h/2*.97};
+  let t=0,b=h-1,l=0,r=w-1;
+  while(t<b&&rigaNera(t))t++;while(b>t&&rigaNera(b))b--;
+  while(l<r&&colNera(l))l++;while(r>l&&colNera(r))r--;
+  const k=img.width/w;
+  if((b-t+1)<h*.2||(r-l+1)<w*.2)return {x:0,y:0,w:img.width,h:img.height}; // foto quasi tutta scura: non tagliare
+  return {x:Math.round(l*k),y:Math.round(t*k),w:Math.round((r-l+1)*k),h:Math.round((b-t+1)*k)};
+}
 async function riduci(file){
   const img=await createImageBitmap(file);
-  const s=Math.min(1,1600/Math.max(img.width,img.height));
-  const c=document.createElement("canvas");c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
-  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  const q=bordiNeri(img);
+  const s=Math.min(1,1600/Math.max(q.w,q.h));
+  const c=document.createElement("canvas");c.width=Math.round(q.w*s);c.height=Math.round(q.h*s);
+  c.getContext("2d").drawImage(img,q.x,q.y,q.w,q.h,0,0,c.width,c.height);
   return new Promise(ok=>c.toBlob(ok,"image/jpeg",.9));
 }
 function htmlFoto(st,risultato){
