@@ -665,6 +665,22 @@ if(S.quiz.domande&&S.quiz.vBase!==2){
 }
 if(!S.quiz.domande)S.quiz.domande=DOMANDE_BASE.map(d=>({...d,r:[...d.r]}));
 S.quiz.vBase=2;
+// domande di famiglia: aggiunte una volta sola, sparse tra le altre (se poi le togli, non tornano)
+const DOMANDE_FAMIGLIA=[
+  M("A che ora siamo arrivati a Formentera?","11:00","12:00","12:30","10:00"),
+  D("Che giorno ha piovuto a Formentera?","2 e 3 ottobre","2 ottobre","4 ottobre","1 e 3 ottobre"),
+  M("Di che colore era il motorino di Mirea e Silvano?","Bianco","Nero","Rosso","Beige"),
+  D("Con che nome Silvano chiamava la madre della Susi?","Marta","Miriam","Mirta","Mariella"),
+  D("Di che colori erano le macchine a Formentera?","Rosso, giallo, nero","Rosso, blu, nero","Nero, rosso, verde","Giallo, nero, viola")
+].map(d=>({...d,b:undefined,fam:1}));
+if(!S.quiz.fam1){
+  DOMANDE_FAMIGLIA.forEach((d,k)=>{
+    if(S.quiz.domande.some(x=>x.t===d.t))return;
+    const pos=Math.min(S.quiz.domande.length,1+k*6);
+    S.quiz.domande.splice(pos,0,{...d,r:[...d.r]});
+  });
+  S.quiz.fam1=1;
+}
 
 function vistaAttiva(){const v=document.querySelector(".vista.attiva");return v?v.id.slice(2):"gioco"}
 async function impostaGioco(gioco,stato,corretta){
