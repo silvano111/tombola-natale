@@ -681,6 +681,35 @@ if(!S.quiz.fam1){
   });
   S.quiz.fam1=1;
 }
+// domande di Natale con foto (immagini libere da Wikimedia Commons, crediti in foto/natale/CREDITI.md). La prima foto è la giusta.
+const FN="foto/natale/";
+const DOMANDE_FOTO_NATALE=[
+  {tipo:"foto",d:"media",b:1,t:"Quale di questi dolci è il pandoro?",imgs:[FN+"dolce-pandoro.jpg",FN+"dolce-panettone.jpg",FN+"dolce-panforte.jpg",FN+"dolce-torrone.jpg"]},
+  {tipo:"foto",d:"difficile",b:1,t:"Quale di questi fiori è la «rosa di Natale»?",imgs:[FN+"pianta-elleboro.jpg",FN+"pianta-stella.jpg",FN+"pianta-ciclamino.jpg",FN+"pianta-amarillide.jpg"]},
+  {tipo:"foto",d:"difficile",b:1,t:"Quale di questi quadri è l'Adorazione dei Magi di Leonardo da Vinci?",imgs:[FN+"quadro-leonardo.jpg",FN+"quadro-giotto.jpg",FN+"quadro-gentile.jpg",FN+"quadro-botticelli.jpg"]}
+];
+const copiaDom=d=>d.r?{...d,r:[...d.r]}:{...d,imgs:[...d.imgs]};
+function tutteNatale(){return [...DOMANDE_BASE,...DOMANDE_FOTO_NATALE].map(copiaDom)}
+// mescola, poi distribuisce le domande di famiglia (e quelle con foto) in modo regolare tra quelle di Natale
+function alterna(lista){
+  const fam=mescola(lista.filter(d=>!d.b)),nat=mescola(lista.filter(d=>d.b));
+  const natFoto=nat.filter(d=>d.tipo==="foto"),natTesto=nat.filter(d=>d.tipo!=="foto");
+  const spargi=(base,extra)=>{
+    if(!extra.length)return base;
+    const n=base.length+extra.length,pos=new Set(extra.map((_,k)=>Math.floor((k+.5)*n/extra.length)));
+    const out=[];let i=0,j=0;
+    for(let p=0;p<n;p++)out.push(pos.has(p)&&j<extra.length||i>=base.length?extra[j++]:base[i++]);
+    return out;
+  };
+  return spargi(spargi(natTesto,natFoto),fam);
+}
+if(!S.quiz.natFoto1){
+  DOMANDE_FOTO_NATALE.forEach((d,k)=>{
+    if(S.quiz.domande.some(x=>x.t===d.t))return;
+    S.quiz.domande.splice(Math.min(S.quiz.domande.length,4+k*10),0,copiaDom(d));
+  });
+  S.quiz.natFoto1=1;
+}
 
 function vistaAttiva(){const v=document.querySelector(".vista.attiva");return v?v.id.slice(2):"gioco"}
 async function impostaGioco(gioco,stato,corretta){
@@ -849,7 +878,8 @@ function renderQuiz(full){
       '<div class="foto-in">'+["✅ Foto vera","🤖 Modificata 1","🤖 Modificata 2","🤖 Modificata 3"].map((l,k)=>'<label>'+l+'<input type="file" accept="image/*" id="pF'+k+'"><img id="pV'+k+'" alt=""></label>').join("")+"</div>"+
       '<select id="pD"><option value="difficile">Difficile</option><option value="media">Media</option><option value="facile">Facile</option></select>'+
       '<button class="oro" id="pAggiungi">Aggiungi domanda con foto</button>'+
-      '<p class="nota">Le foto restano solo su questo computer e si vedono solo sulla TV: sui telefoni compaiono i pulsanti Foto A, B, C, D. Durante il gioco l\'ordine delle foto viene mescolato.</p></div></div>'+
+      '<p class="nota">Le foto restano solo su questo computer e si vedono solo sulla TV: sui telefoni compaiono i pulsanti Foto A, B, C, D. Durante il gioco l\'ordine delle foto viene mescolato.</p>'+
+      '<p class="nota">🔀 <b>Mescola</b> alterna le vostre domande con quelle di Natale. Foto di Natale: Wikimedia Commons, <a href="foto/natale/CREDITI.md" target="_blank" style="color:inherit">crediti</a>.</p></div></div>'+
       '<div class="pannello" id="qLato">'+htmlLato()+'</div></div>';
     caricaFoto(box);
     box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
@@ -874,11 +904,12 @@ function renderQuiz(full){
         S.quiz.domande.unshift({tipo:"foto",d:$("pD").value,t,imgs:ids});salva();renderQuiz(true);
       }catch(err){console.error(err);alert("Non riesco a salvare le foto: prova con immagini JPG o PNG.");b.disabled=false;b.textContent="Aggiungi domanda con foto"}
     };
-    $("qMescola").onclick=()=>{mescola(S.quiz.domande);salva();renderQuiz(true)};
+    $("qMescola").onclick=()=>{S.quiz.domande=alterna(S.quiz.domande);salva();renderQuiz(true)};
     $("qBase").onclick=()=>{
-      const mie=S.quiz.domande.filter(d=>!DOMANDE_BASE.some(b=>b.t===d.t));
-      if(!confirm("Rimettere le "+DOMANDE_BASE.length+" domande di Natale? Le tue "+mie.length+" domande restano."))return;
-      S.quiz.domande=[...mie,...DOMANDE_BASE.map(d=>({...d,r:[...d.r]}))];salva();renderQuiz(true);
+      const mie=S.quiz.domande.filter(d=>!d.b&&!DOMANDE_BASE.some(b=>b.t===d.t));
+      const natale=tutteNatale();
+      if(!confirm("Rimettere le "+natale.length+" domande di Natale? Le tue "+mie.length+" domande restano."))return;
+      S.quiz.domande=alterna([...mie,...natale]);salva();renderQuiz(true);
     };
     $("fAggiungi").onclick=()=>{
       const t=$("fT").value.trim(),r=[0,1,2,3].map(k=>$("fR"+k).value.trim());
