@@ -135,6 +135,19 @@ body.giocatore #v-giocatore{display:block}
 .q-risp .num{margin-left:auto;font-family:Georgia,serif}
 .q-risp.spenta{opacity:.3}
 .q-risp.giusta{outline:5px solid #fff}
+.q-grid.foto{gap:12px}
+.q-foto{position:relative;border-radius:14px;padding:6px;overflow:hidden;transition:opacity .5s}
+.q-foto img{display:block;width:100%;height:min(30vh,320px);object-fit:contain;background:#000;border-radius:10px}
+.q-foto .et{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 2px;font-size:clamp(18px,2vw,26px);font-weight:700;color:#fff}
+.q-foto .badge{position:absolute;top:14px;left:14px;padding:6px 12px;border-radius:20px;background:rgba(0,0,0,.75);font-weight:700;font-size:18px}
+.q-foto.ia{opacity:.45}.q-foto.giusta{outline:6px solid #fff}
+.foto-in{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.foto-in label{display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:10px;background:rgba(255,255,255,.06);font-size:14px}
+.foto-in label:first-child{outline:2px solid #2e8b57}
+.foto-in input{font-size:12px;max-width:100%}
+.foto-in img{max-height:90px;object-fit:contain}.foto-in img:not([src]),.foto-in img[src=""]{display:none}
+.mini-foto{display:flex;gap:4px;margin-top:4px}
+.mini-foto img{width:44px;height:44px;object-fit:cover;border-radius:4px;opacity:.7}.mini-foto img.vera{outline:2px solid #2e8b57;opacity:1}
 .c0{background:#b3202a}.c1{background:#c08a1e}.c2{background:#2a5db3}.c3{background:#2e8b57}
 .classifica{list-style:none;padding:0;margin:0;font-size:20px}
 .classifica li{display:flex;gap:12px;padding:8px 12px;border-radius:10px}
@@ -678,14 +691,55 @@ async function ricaricaRisposte(){
 }
 function classificaOrdinata(){return [...G.values()].sort((a,b)=>(b.punti||0)-(a.punti||0))}
 
+/* --- foto delle domande: restano solo su questo computer (IndexedDB), si vedono solo sulla TV --- */
+const LETTERE=["A","B","C","D"];
+const IDB={
+  db:null,
+  apri(){return this.db||(this.db=new Promise((ok,ko)=>{const r=indexedDB.open("tombola-foto",1);r.onupgradeneeded=()=>r.result.createObjectStore("foto");r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))},
+  async op(modo,fn){const db=await this.apri();return new Promise((ok,ko)=>{const t=db.transaction("foto",modo);const r=fn(t.objectStore("foto"));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>ko(t.error)})},
+  put(k,v){return this.op("readwrite",s=>s.put(v,k))},
+  get(k){return this.op("readonly",s=>s.get(k))},
+  del(k){return this.op("readwrite",s=>s.delete(k))}
+};
+const urlCache=new Map();
+async function urlFoto(id){
+  if(!id)return "";
+  if(!urlCache.has(id)){const b=await IDB.get(id);urlCache.set(id,b?URL.createObjectURL(b):"")}
+  return urlCache.get(id);
+}
+function caricaFoto(el){el.querySelectorAll("img[data-foto]").forEach(async im=>{const u=await urlFoto(im.dataset.foto);if(u)im.src=u})}
+// tutte e 4 le foto vengono ridotte allo stesso modo (e perdono i dati nascosti), così nessuna "si tradisce"
+async function riduci(file){
+  const img=await createImageBitmap(file);
+  const s=Math.min(1,1600/Math.max(img.width,img.height));
+  const c=document.createElement("canvas");c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  return new Promise(ok=>c.toBlob(ok,"image/jpeg",.9));
+}
+function htmlFoto(st,risultato){
+  const ids=(S.quiz.run&&S.quiz.run.turno===st.turno&&S.quiz.run.foto)||[];
+  return '<div class="q-grid foto">'+[0,1,2,3].map(k=>{
+    let cls="q-foto c"+k,badge="",num="";
+    if(risultato){
+      const ok=String(k)===st.corretta;cls+=ok?" giusta":" ia";
+      badge='<span class="badge">'+(ok?"✅ VERA":"🤖 IA")+"</span>";
+      num='<span class="num">'+((st.conteggi||{})[k]||0)+"</span>";
+    }
+    return '<div class="'+cls+'"><img data-foto="'+(ids[k]||"")+'" alt="Foto '+LETTERE[k]+'">'+badge+'<div class="et"><span>'+SIMBOLI[k]+" Foto "+LETTERE[k]+"</span>"+num+"</div></div>";
+  }).join("")+"</div>";
+}
+
 async function quizDomanda(i){
   const d=S.quiz.domande[i];
   const ordine=mescola([0,1,2,3]);
   const turno=(ST.stato.turno||0)+1;
+  const foto=d.tipo==="foto";
   RISP.clear();
-  const st=await impostaGioco("quiz",{fase:"domanda",turno,indice:i,totale:S.quiz.domande.length,testo:d.t,risposte:ordine.map(k=>d.r[k]),livello:d.d,durata:S.quiz.durata},ordine.indexOf(0));
+  S.quiz.run={i,turno,corr:String(ordine.indexOf(0)),t0:Date.now(),foto:foto?ordine.map(k=>d.imgs[k]):null};salva();
+  const st=await impostaGioco("quiz",{fase:"domanda",turno,indice:i,totale:S.quiz.domande.length,testo:d.t,
+    risposte:foto?LETTERE.map(l=>"Foto "+l):ordine.map(k=>d.r[k]),tipo:foto?"foto":"testo",livello:d.d,durata:S.quiz.durata},ordine.indexOf(0));
   if(!st)return;
-  S.quiz.run={i,turno,corr:String(ordine.indexOf(0)),t0:Date.now()};salva();
+  S.quiz.run.t0=Date.now();salva();
   renderQuiz(true);avviaTimerQuiz();
   parla(d.t);
 }
@@ -744,17 +798,48 @@ function renderQuiz(full){
   const st=ST.gioco==="quiz"?ST.stato:{};const fase=st.fase||"attesa";
   if(fase==="attesa"){
     if(!full&&$("qLato")){$("qLato").innerHTML=htmlLato();collegaLato();return}
-    const lista=S.quiz.domande.map((d,i)=>'<div class="dom"><span class="liv '+d.d+'">'+d.d+'</span><div class="t">'+(i+1)+". "+esc(d.t)+"<small>✅ "+esc(d.r[0])+" · ❌ "+d.r.slice(1).map(esc).join(" · ")+'</small></div><button data-del="'+i+'" title="Togli">✕</button></div>').join("");
+    const lista=S.quiz.domande.map((d,i)=>'<div class="dom"><span class="liv '+d.d+'">'+d.d+'</span><div class="t">'+(i+1)+". "+(d.tipo==="foto"?"📷 ":"")+esc(d.t)+
+      (d.tipo==="foto"?'<div class="mini-foto">'+d.imgs.map((id,k)=>'<img data-foto="'+id+'" class="'+(k===0?"vera":"")+'" title="'+(k===0?"vera":"modificata")+'">').join("")+"</div>"
+        :"<small>✅ "+esc(d.r[0])+" · ❌ "+d.r.slice(1).map(esc).join(" · ")+"</small>")+
+      '</div><button data-del="'+i+'" title="Togli">✕</button></div>').join("");
     box.innerHTML='<div class="q-due"><div class="pannello"><h2>Domande ('+S.quiz.domande.length+')</h2>'+
-      '<div class="riga-btn" style="margin:0 0 10px"><button id="qMescola">🔀 Mescola</button><button id="qBase">↺ Domande di Natale</button></div>'+
+      '<div class="riga-btn" style="margin:0 0 10px"><button id="qMescola">🔀 Mescola</button><button id="qBase">↺ Domande di Natale</button><button id="qSoloMie">Togli quelle di Natale</button></div>'+
       '<div class="lista-dom">'+(lista||'<p class="nota">Nessuna domanda.</p>')+'</div>'+
       '<h2 style="margin-top:16px">Aggiungi una domanda di famiglia</h2><div class="form-dom">'+
       '<input id="fT" placeholder="Domanda (es. In che anno si sono sposati i nonni?)">'+
       '<div class="ris"><span>✅</span><input id="fR0" placeholder="Risposta giusta"><span>❌</span><input id="fR1" placeholder="Risposta sbagliata"><span>❌</span><input id="fR2" placeholder="Risposta sbagliata"><span>❌</span><input id="fR3" placeholder="Risposta sbagliata"></div>'+
       '<select id="fD"><option value="media">Media</option><option value="difficile">Difficile</option><option value="facile">Facile</option></select>'+
-      '<button class="oro" id="fAggiungi">Aggiungi</button><p class="nota">Le risposte vengono mescolate da sole durante il gioco.</p></div></div>'+
+      '<button class="oro" id="fAggiungi">Aggiungi</button><p class="nota">Le risposte vengono mescolate da sole durante il gioco.</p></div>'+
+      '<h2 style="margin-top:20px">Aggiungi una domanda con foto 📷</h2><div class="form-dom">'+
+      '<input id="pT" value="Quale di queste foto NON è modificata con l\'IA?">'+
+      '<div class="foto-in">'+["✅ Foto vera","🤖 Modificata 1","🤖 Modificata 2","🤖 Modificata 3"].map((l,k)=>'<label>'+l+'<input type="file" accept="image/*" id="pF'+k+'"><img id="pV'+k+'" alt=""></label>').join("")+"</div>"+
+      '<select id="pD"><option value="difficile">Difficile</option><option value="media">Media</option><option value="facile">Facile</option></select>'+
+      '<button class="oro" id="pAggiungi">Aggiungi domanda con foto</button>'+
+      '<p class="nota">Le foto restano solo su questo computer e si vedono solo sulla TV: sui telefoni compaiono i pulsanti Foto A, B, C, D. Durante il gioco l\'ordine delle foto viene mescolato.</p></div></div>'+
       '<div class="pannello" id="qLato">'+htmlLato()+'</div></div>';
-    box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{S.quiz.domande.splice(+b.dataset.del,1);salva();renderQuiz(true)});
+    caricaFoto(box);
+    box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
+      const [d]=S.quiz.domande.splice(+b.dataset.del,1);
+      if(d&&d.tipo==="foto")d.imgs.forEach(id=>IDB.del(id));
+      salva();renderQuiz(true);
+    });
+    $("qSoloMie").onclick=()=>{
+      const mie=S.quiz.domande.filter(d=>!d.b&&!DOMANDE_BASE.some(b=>b.t===d.t));
+      if(!confirm("Togliere le domande di Natale e lasciare solo le tue "+mie.length+"? (Puoi rimetterle con «Domande di Natale».)"))return;
+      S.quiz.domande=mie;salva();renderQuiz(true);
+    };
+    [0,1,2,3].forEach(k=>$("pF"+k).onchange=e=>{const f=e.target.files[0];$("pV"+k).src=f?URL.createObjectURL(f):""});
+    $("pAggiungi").onclick=async()=>{
+      const t=$("pT").value.trim(),files=[0,1,2,3].map(k=>$("pF"+k).files[0]);
+      if(!t||files.some(f=>!f))return alert("Scrivi la domanda e scegli tutte e 4 le foto (la prima è quella vera).");
+      const b=$("pAggiungi");b.disabled=true;b.textContent="Salvo le foto…";
+      try{
+        const blobs=await Promise.all(files.map(riduci));
+        const base="f"+Date.now()+"_";const ids=blobs.map((_,k)=>base+k);
+        await Promise.all(blobs.map((bl,k)=>IDB.put(ids[k],bl)));
+        S.quiz.domande.unshift({tipo:"foto",d:$("pD").value,t,imgs:ids});salva();renderQuiz(true);
+      }catch(err){console.error(err);alert("Non riesco a salvare le foto: prova con immagini JPG o PNG.");b.disabled=false;b.textContent="Aggiungi domanda con foto"}
+    };
     $("qMescola").onclick=()=>{mescola(S.quiz.domande);salva();renderQuiz(true)};
     $("qBase").onclick=()=>{
       const mie=S.quiz.domande.filter(d=>!DOMANDE_BASE.some(b=>b.t===d.t));
@@ -771,10 +856,12 @@ function renderQuiz(full){
   }
   if(fase==="domanda"){
     box.innerHTML='<div class="q-info"><span>Domanda '+(st.indice+1)+" di "+st.totale+' <span class="liv '+st.livello+'">'+st.livello+'</span></span><div class="q-timer" id="qTimer">'+restoQuiz()+'</div><span id="qRisposte">Risposte: '+RISP.size+" / "+G.size+"</span></div>"+
-      '<div class="q-testo">'+esc(st.testo)+'</div><div class="q-grid">'+st.risposte.map((r,k)=>'<div class="q-risp c'+k+'"><span class="sim">'+SIMBOLI[k]+"</span>"+esc(r)+"</div>").join("")+"</div>"+
+      '<div class="q-testo">'+esc(st.testo)+"</div>"+
+      (st.tipo==="foto"?htmlFoto(st,false):'<div class="q-grid">'+st.risposte.map((r,k)=>'<div class="q-risp c'+k+'"><span class="sim">'+SIMBOLI[k]+"</span>"+esc(r)+"</div>").join("")+"</div>")+
       '<div class="chi-risp" id="qChi"></div>'+
       '<div class="riga-btn" style="margin-top:18px"><button id="qMostra">Mostra subito la risposta</button></div>';
     $("qMostra").onclick=quizRivela;
+    caricaFoto(box);
     aggiornaChiRisp();
     if(!timerQ||full)avviaTimerQuiz();
     return;
@@ -782,11 +869,13 @@ function renderQuiz(full){
   if(fase==="risultato"){
     const tot=Object.values(st.conteggi||{}).reduce((a,b)=>a+b,0)||1;
     const ultima=st.indice+1>=st.totale;
-    box.innerHTML='<div class="q-info"><span>Domanda '+(st.indice+1)+" di "+st.totale+'</span></div><div class="q-testo">'+esc(st.testo)+'</div><div class="q-grid">'+
-      st.risposte.map((r,k)=>{const n=(st.conteggi||{})[k]||0;const ok=String(k)===st.corretta;return '<div class="q-risp c'+k+(ok?" giusta":" spenta")+'"><span class="sim">'+(ok?"✅":SIMBOLI[k])+"</span>"+esc(r)+'<span class="num">'+n+'</span><div class="bar" style="width:'+(n/tot*100)+'%"></div></div>'}).join("")+"</div>"+
+    box.innerHTML='<div class="q-info"><span>Domanda '+(st.indice+1)+" di "+st.totale+'</span></div><div class="q-testo">'+esc(st.testo)+"</div>"+
+      (st.tipo==="foto"?htmlFoto(st,true):'<div class="q-grid">'+
+      st.risposte.map((r,k)=>{const n=(st.conteggi||{})[k]||0;const ok=String(k)===st.corretta;return '<div class="q-risp c'+k+(ok?" giusta":" spenta")+'"><span class="sim">'+(ok?"✅":SIMBOLI[k])+"</span>"+esc(r)+'<span class="num">'+n+'</span><div class="bar" style="width:'+(n/tot*100)+'%"></div></div>'}).join("")+"</div>")+
       '<div class="pannello" style="margin-top:18px"><h2>Classifica</h2>'+htmlClassifica(st.guadagni,8)+"</div>"+
       '<div class="riga-btn"><button class="primario" id="qAvanti" style="font-size:20px">'+(ultima?"🏆 Classifica finale":"Prossima domanda ▶")+"</button></div>";
     $("qAvanti").onclick=()=>ultima?quizFine():quizDomanda(st.indice+1);
+    caricaFoto(box);
     return;
   }
   if(fase==="fine"){
@@ -963,7 +1052,7 @@ function renderQuizTel(){
   if(fase==="domanda"){
     const fatto=mia.turno===st.turno;const scaduto=restoTel()<=0;
     box.innerHTML='<div class="q-info" style="font-size:15px"><span>Domanda '+(st.indice+1)+"/"+st.totale+'</span><span class="liv '+st.livello+'">'+st.livello+'</span></div><div class="tempo"><div id="qBarra"></div></div>'+
-      '<div class="q-testo">'+esc(st.testo)+'</div><div class="q-grid">'+st.risposte.map((r,k)=>'<button class="q-risp c'+k+(fatto&&mia.scelta===String(k)?" scelta":"")+(fatto&&mia.scelta!==String(k)?" spenta":"")+'" data-k="'+k+'"'+(fatto||scaduto?" disabled":"")+'><span class="sim">'+SIMBOLI[k]+"</span> "+esc(r)+"</button>").join("")+"</div>"+
+      '<div class="q-testo">'+esc(st.testo)+"</div>"+(st.tipo==="foto"?'<p style="text-align:center;font-size:18px;margin-top:-6px">📺 Guarda bene le foto sulla TV!</p>':"")+'<div class="q-grid">'+st.risposte.map((r,k)=>'<button class="q-risp c'+k+(fatto&&mia.scelta===String(k)?" scelta":"")+(fatto&&mia.scelta!==String(k)?" spenta":"")+'" data-k="'+k+'"'+(fatto||scaduto?" disabled":"")+'><span class="sim">'+SIMBOLI[k]+"</span> "+esc(r)+"</button>").join("")+"</div>"+
       '<p style="text-align:center;font-size:18px">'+(fatto?"Risposta inviata! 🤞":scaduto?"⏱ Tempo scaduto!":"")+"</p>";
     box.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>rispondi(b.dataset.k));
     aggiornaBarraTel();return;
