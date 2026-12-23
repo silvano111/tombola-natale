@@ -375,9 +375,21 @@ async function estrai(){
   animando=false;
   if(inAttesa){S.estratti=inAttesa.estratti;S.vinti=inAttesa.vinti;inAttesa=null}
   salva();render();
-  let f=n?frase(n):"";
-  if(!S.online){const cand=candidati();if(cand)f+=". Attenzione! "+cand.premio[1]+" per "+cand.lista.map(nomeCartella).join(", ")}
-  parla(f);
+  let extra="";
+  if(!S.online){const cand=candidati();if(cand)extra="Attenzione! "+cand.premio[1]+" per "+cand.lista.map(nomeCartella).join(", ")}
+  if(n)parlaNumero(n,extra);
+}
+// voce del numero: prima l'audio ElevenLabs (voce/s = con smorfia, voce/n = solo numero), se manca la voce del browser
+let audioNum=null;
+function parlaNumero(n,extra){
+  if(!S.voce)return;
+  if(audioNum)audioNum.pause();
+  const a=new Audio("voce/"+(S.smorfia?"s":"n")+"/"+n+".mp3");audioNum=a;
+  let fatto=false;
+  const ripiego=()=>{if(fatto)return;fatto=true;parla(frase(n)+(extra?". "+extra:""))};
+  a.onerror=ripiego;
+  a.onended=()=>{fatto=true;if(extra)parla(extra)};
+  a.play().catch(ripiego);
 }
 async function annulla(){
   if(animando||!S.estratti.length)return;
