@@ -684,7 +684,7 @@ if(!S.quiz.fam1){
 // domande di Natale con foto (immagini libere da Wikimedia Commons, crediti in foto/natale/CREDITI.md). La prima foto è la giusta.
 const FN="foto/natale/";
 const DOMANDE_FOTO_NATALE=[
-  {tipo:"foto",d:"media",b:1,t:"Quale di questi dolci è il pandoro?",imgs:[FN+"dolce-pandoro.jpg",FN+"dolce-panettone.jpg",FN+"dolce-panforte.jpg",FN+"dolce-torrone.jpg"]},
+  {tipo:"foto",d:"difficile",b:1,t:"Quale di questi dolci di Natale è nato a Verona?",imgs:[FN+"dolce-pandoro.jpg",FN+"dolce-panettone.jpg",FN+"dolce-panforte.jpg",FN+"dolce-torrone.jpg"]},
   {tipo:"foto",d:"difficile",b:1,t:"Quale di questi fiori è la «rosa di Natale»?",imgs:[FN+"pianta-elleboro.jpg",FN+"pianta-stella.jpg",FN+"pianta-ciclamino.jpg",FN+"pianta-amarillide.jpg"]},
   {tipo:"foto",d:"difficile",b:1,t:"Quale di questi quadri è l'Adorazione dei Magi di Leonardo da Vinci?",imgs:[FN+"quadro-leonardo.jpg",FN+"quadro-giotto.jpg",FN+"quadro-gentile.jpg",FN+"quadro-botticelli.jpg"]}
 ];
@@ -703,6 +703,8 @@ function alterna(lista){
   };
   return spargi(spargi(natTesto,natFoto),fam);
 }
+// la vecchia domanda del pandoro era troppo facile: aggiorna quella già salvata
+S.quiz.domande.forEach(d=>{if(d.t==="Quale di questi dolci è il pandoro?"){d.t=DOMANDE_FOTO_NATALE[0].t;d.d="difficile"}});
 if(!S.quiz.natFoto1){
   DOMANDE_FOTO_NATALE.forEach((d,k)=>{
     if(S.quiz.domande.some(x=>x.t===d.t))return;
