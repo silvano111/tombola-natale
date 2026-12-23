@@ -691,9 +691,13 @@ const DOMANDE_FOTO_NATALE=[
 const copiaDom=d=>d.r?{...d,r:[...d.r]}:{...d,imgs:[...d.imgs]};
 function tutteNatale(){return [...DOMANDE_BASE,...DOMANDE_FOTO_NATALE].map(copiaDom)}
 // mescola, poi distribuisce le domande di famiglia (e quelle con foto) in modo regolare tra quelle di Natale
-function alterna(lista){
-  const fam=mescola(lista.filter(d=>!d.b)),nat=mescola(lista.filter(d=>d.b));
-  const natFoto=nat.filter(d=>d.tipo==="foto"),natTesto=nat.filter(d=>d.tipo!=="foto");
+// prepara il quiz: tiene tutte le domande con foto e quelle di famiglia, riempie con domande di Natale fino a "max",
+// e mette le foto a distanza regolare (con 6 foto su 30: una ogni 5)
+const MAX_DOMANDE=30;
+function prepara(lista,max){
+  const foto=mescola(lista.filter(d=>d.tipo==="foto"));
+  const fam=mescola(lista.filter(d=>d.tipo!=="foto"&&!d.b));
+  const nat=mescola(lista.filter(d=>d.tipo!=="foto"&&d.b)).slice(0,Math.max(0,max-foto.length-fam.length));
   const spargi=(base,extra)=>{
     if(!extra.length)return base;
     const n=base.length+extra.length,pos=new Set(extra.map((_,k)=>Math.floor((k+.5)*n/extra.length)));
@@ -701,7 +705,7 @@ function alterna(lista){
     for(let p=0;p<n;p++)out.push(pos.has(p)&&j<extra.length||i>=base.length?extra[j++]:base[i++]);
     return out;
   };
-  return spargi(spargi(natTesto,natFoto),fam);
+  return spargi(spargi(nat,fam),foto);
 }
 // la vecchia domanda del pandoro era troppo facile: aggiorna quella già salvata
 S.quiz.domande.forEach(d=>{if(d.t==="Quale di questi dolci è il pandoro?"){d.t=DOMANDE_FOTO_NATALE[0].t;d.d="difficile"}});
@@ -712,6 +716,8 @@ if(!S.quiz.natFoto1){
   });
   S.quiz.natFoto1=1;
 }
+// una volta sola: porta subito il quiz a 30 domande con le foto distribuite
+if(!S.quiz.prep30){S.quiz.domande=prepara(S.quiz.domande,MAX_DOMANDE);S.quiz.prep30=1}
 
 function vistaAttiva(){const v=document.querySelector(".vista.attiva");return v?v.id.slice(2):"gioco"}
 async function impostaGioco(gioco,stato,corretta){
@@ -868,7 +874,7 @@ function renderQuiz(full){
         :"<small>✅ "+esc(d.r[0])+" · ❌ "+d.r.slice(1).map(esc).join(" · ")+"</small>")+
       '</div><button data-del="'+i+'" title="Togli">✕</button></div>').join("");
     box.innerHTML='<div class="q-due"><div class="pannello"><h2>Domande ('+S.quiz.domande.length+')</h2>'+
-      '<div class="riga-btn" style="margin:0 0 10px"><button id="qMescola">🔀 Mescola</button><button id="qBase">↺ Domande di Natale</button><button id="qSoloMie">Togli quelle di Natale</button></div>'+
+      '<div class="riga-btn" style="margin:0 0 10px"><button id="qMescola" class="oro">🔀 Prepara 30 domande</button><button id="qBase">↺ Domande di Natale</button><button id="qSoloMie">Togli quelle di Natale</button></div>'+
       '<div class="lista-dom">'+(lista||'<p class="nota">Nessuna domanda.</p>')+'</div>'+
       '<h2 style="margin-top:16px">Aggiungi una domanda di famiglia</h2><div class="form-dom">'+
       '<input id="fT" placeholder="Domanda (es. In che anno si sono sposati i nonni?)">'+
@@ -881,7 +887,7 @@ function renderQuiz(full){
       '<select id="pD"><option value="difficile">Difficile</option><option value="media">Media</option><option value="facile">Facile</option></select>'+
       '<button class="oro" id="pAggiungi">Aggiungi domanda con foto</button>'+
       '<p class="nota">Le foto restano solo su questo computer e si vedono solo sulla TV: sui telefoni compaiono i pulsanti Foto A, B, C, D. Durante il gioco l\'ordine delle foto viene mescolato.</p>'+
-      '<p class="nota">🔀 <b>Mescola</b> alterna le vostre domande con quelle di Natale. Foto di Natale: Wikimedia Commons, <a href="foto/natale/CREDITI.md" target="_blank" style="color:inherit">crediti</a>.</p></div></div>'+
+      '<p class="nota">🔀 <b>Prepara 30 domande</b>: tiene tutte le domande con foto e le vostre, aggiunge domande di Natale fino a 30 e mette le foto a distanza regolare. Premetelo dopo aver aggiunto le vostre foto. Foto di Natale: Wikimedia Commons, <a href="foto/natale/CREDITI.md" target="_blank" style="color:inherit">crediti</a>.</p></div></div>'+
       '<div class="pannello" id="qLato">'+htmlLato()+'</div></div>';
     caricaFoto(box);
     box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
@@ -906,12 +912,17 @@ function renderQuiz(full){
         S.quiz.domande.unshift({tipo:"foto",d:$("pD").value,t,imgs:ids});salva();renderQuiz(true);
       }catch(err){console.error(err);alert("Non riesco a salvare le foto: prova con immagini JPG o PNG.");b.disabled=false;b.textContent="Aggiungi domanda con foto"}
     };
-    $("qMescola").onclick=()=>{S.quiz.domande=alterna(S.quiz.domande);salva();renderQuiz(true)};
+    $("qMescola").onclick=()=>{
+      const nuove=prepara(S.quiz.domande,MAX_DOMANDE),tolte=S.quiz.domande.length-nuove.length;
+      const nf=nuove.filter(d=>d.tipo==="foto").length;
+      if(tolte>0&&!confirm("Preparo "+nuove.length+" domande ("+nf+" con foto, a distanza regolare). Tolgo "+tolte+" domande di Natale senza foto: potrai rimetterle con «Domande di Natale». Va bene?"))return;
+      S.quiz.domande=nuove;salva();renderQuiz(true);
+    };
     $("qBase").onclick=()=>{
       const mie=S.quiz.domande.filter(d=>!d.b&&!DOMANDE_BASE.some(b=>b.t===d.t));
       const natale=tutteNatale();
       if(!confirm("Rimettere le "+natale.length+" domande di Natale? Le tue "+mie.length+" domande restano."))return;
-      S.quiz.domande=alterna([...mie,...natale]);salva();renderQuiz(true);
+      S.quiz.domande=[...mie,...natale];salva();renderQuiz(true);
     };
     $("fAggiungi").onclick=()=>{
       const t=$("fT").value.trim(),r=[0,1,2,3].map(k=>$("fR"+k).value.trim());
