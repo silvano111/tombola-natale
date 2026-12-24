@@ -107,6 +107,12 @@ body.giocatore #v-giocatore{display:block}
 .mini .testo{font-family:Georgia,serif;font-style:italic;color:var(--oro);font-size:19px;max-width:55%}
 #gCartella td{height:54px;font-size:22px;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;transition:background .15s}
 #gCartella td.vuota{cursor:default}
+#gCartella .cartella{margin-top:10px}
+#gCartella .cartella .testa{margin-bottom:4px;font-size:15px}
+.piu-cartelle{display:flex;gap:8px;justify-content:center;margin:10px 0}
+.piu-cartelle:empty{display:none}
+.quante{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px}
+.quante select{font:inherit;font-size:18px;padding:6px 10px;border-radius:8px}
 #gCartella td.no{animation:trema .35s}
 @keyframes trema{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .righe-conta{display:flex;justify-content:space-around;margin:10px 0;font-size:14px}
@@ -260,6 +266,7 @@ body.giocatore #v-giocatore{display:block}
   <div id="gEntra" class="entra" style="display:none">
     <input id="jCodice" maxlength="4" placeholder="CODICE" autocomplete="off">
     <input id="jNome" maxlength="30" placeholder="Il tuo nome" autocomplete="off">
+    <label class="quante">Quante cartelle? <select id="jQuante"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
     <button class="primario" id="jVai">Entra nella stanza</button>
     <p class="nota" style="text-align:center" id="jErrore"></p>
   </div>
@@ -268,8 +275,8 @@ body.giocatore #v-giocatore{display:block}
     <div id="gT">
       <div class="mini"><div class="palla vuota" id="gPalla">?</div><div class="testo" id="gSmorfia">Aspetta il primo numero…</div></div>
       <div class="ultimi" id="gUltimi"></div>
-      <div class="cartella" id="gCartella" style="margin-top:10px"></div>
-      <div class="righe-conta" id="gConta"></div>
+      <div id="gCartella"></div>
+      <div class="piu-cartelle" id="gPiu"></div>
       <button class="primario grida" id="gGrida">GRIDA TERNO!</button>
       <p class="nota" style="text-align:center">Tocca i numeri usciti per segnarli: nessuno lo fa per te!<br>Grida il premio prima degli altri… ma controlla bene prima di gridare!</p>
     </div>
@@ -312,6 +319,11 @@ function attiviDa(lista){const a=Array.isArray(lista)&&lista.length?lista:PREMI_
 function prossimoDa(vinti,lista){return attiviDa(lista).find(p=>!vinti[p[0]])}
 function perRiga(righe,segnati,estratti){const s=new Set(segnati),e=new Set(estratti);return righe.map(r=>r.filter(x=>x&&s.has(x)&&e.has(x)).length)}
 function qualifica(righe,segnati,estratti,n){const pr=perRiga(righe,segnati,estratti);return n===15?pr.reduce((a,b)=>a+b,0)===15:Math.max(...pr)>=n}
+// più cartelle a testa: il numero n sulla cartella k è salvato come k*100+n
+const MAX_CARTELLE=6;
+function cartelleDi(g){return [g.cartella,...(g.altre||[])]}
+function segnatiSu(segn,k){return [...segn].filter(x=>Math.floor(x/100)===k).map(x=>x%100)}
+function qualificaG(g,segn,estratti,n){return cartelleDi(g).some((c,k)=>qualifica(c,segnatiSu(segn,k),estratti,n))}
 function tabellaCartella(righe,presi){return "<table>"+righe.map(r=>"<tr>"+r.map(x=>x?'<td data-n="'+x+'" class="'+(presi.has(x)?"preso":"")+'">'+x+"</td>":'<td class="vuota"></td>').join("")+"</tr>").join("")+"</table>"}
 function qrSvg(testo,cella){if(typeof qrcode!=="function")return "<p style='color:#222'>QR non disponibile (serve internet)</p>";const q=qrcode(0,"M");q.addData(testo);q.make();return q.createSvgTag(cella,2)}
 function toast(t,ms=4000){const d=document.createElement("div");d.className="toast";d.textContent=t;$("toasts").appendChild(d);setTimeout(()=>d.remove(),ms)}
@@ -453,7 +465,7 @@ async function ricaricaStanza(){
   if(error)return;
   if(!data){toast("La stanza non esiste più");S.online=null;salva();render();return}
   S.estratti=data.estratti;S.vinti=data.vinti;if(data.premi)S.premi=data.premi;ST={gioco:data.gioco,stato:data.stato};salva();
-  const g=await sb.from("tombola_giocatori").select("id,nome,cartella,segnati,punti").eq("codice",S.online.codice).order("creato");
+  const g=await sb.from("tombola_giocatori").select("id,nome,cartella,altre,segnati,punti").eq("codice",S.online.codice).order("creato");
   if(!g.error){G.clear();g.data.forEach(x=>G.set(x.id,x))}
   await ricaricaRisposte();
   render();
@@ -517,10 +529,11 @@ function renderGiocatori(){
   const pros=prossimoDa(S.vinti,S.premi);
   $("nGiocatori").textContent="("+G.size+")";
   const righe=[...G.values()].map(g=>{
-    const pr=perRiga(g.cartella,g.segnati,S.estratti);const tot=pr.reduce((a,b)=>a+b,0);const best=Math.max(...pr);
-    let caldo="";
-    if(pros){const manca=pros[2]===15?15-tot:pros[2]-best;if(manca===1)caldo='<span class="caldo">🔥 a un passo!</span>'}
-    return '<li><span class="nome">'+esc(g.nome)+'</span>'+caldo+'<span class="prog">riga '+best+'/5 · tot '+tot+'/15</span><button data-id="'+g.id+'" title="Togli dalla stanza">✕</button></li>';
+    const cs=cartelleDi(g);let best=0,tot=0,manca=99;
+    cs.forEach((c,k)=>{const pr=perRiga(c,segnatiSu(g.segnati,k),S.estratti);const t=pr.reduce((a,b)=>a+b,0),b=Math.max(...pr);
+      best=Math.max(best,b);tot=Math.max(tot,t);if(pros)manca=Math.min(manca,pros[2]===15?15-t:pros[2]-b)});
+    const caldo=manca===1?'<span class="caldo">🔥 a un passo!</span>':"";
+    return '<li><span class="nome">'+esc(g.nome)+(cs.length>1?' <small>('+cs.length+' cartelle)</small>':"")+'</span>'+caldo+'<span class="prog">riga '+best+'/5 · tot '+tot+'/15</span><button data-id="'+g.id+'" title="Togli dalla stanza">✕</button></li>';
   });
   $("giocatori").innerHTML=righe.join("")||'<li class="nota">Ancora nessuno… fate inquadrare il QR!</li>';
   $("giocatori").querySelectorAll("button[data-id]").forEach(b=>b.onclick=async()=>{
@@ -531,7 +544,7 @@ function renderGiocatori(){
   // suspense: qualcuno ha già il premio ma non l'ha gridato
   const sus=$("suspense");
   if(sus){
-    const qualcuno=pros&&[...G.values()].some(g=>qualifica(g.cartella,g.segnati,S.estratti,pros[2]));
+    const qualcuno=pros&&[...G.values()].some(g=>qualificaG(g,g.segnati,S.estratti,pros[2]));
     sus.style.display=qualcuno?"block":"none";
     if(qualcuno)sus.textContent="👀 Qualcuno ha già fatto "+pros[1].toLowerCase()+"… ma non l'ha ancora gridato!";
   }
@@ -853,7 +866,7 @@ async function quizRivela(){
   await ricaricaPunti();
 }
 async function ricaricaPunti(){
-  const g=await sb.from("tombola_giocatori").select("id,nome,cartella,segnati,punti").eq("codice",S.online.codice);
+  const g=await sb.from("tombola_giocatori").select("id,nome,cartella,altre,segnati,punti").eq("codice",S.online.codice);
   if(!g.error){G.clear();g.data.forEach(x=>G.set(x.id,x))}
   renderQuiz(true);
 }
@@ -1036,9 +1049,10 @@ function avviaGiocatore(codiceUrl){
   $("jVai").onclick=entra;
   $("jNome").addEventListener("keydown",e=>{if(e.key==="Enter")entra()});
   $("gCartella").onclick=tocca;
+  $("gPiu").onclick=e=>{const b=e.target.closest("button");if(b)cambiaCartelle(b.dataset.a)};
   $("gGrida").onclick=grida;
   $("gReazioni").onclick=e=>{const em=e.target.textContent;if(e.target.tagName!=="BUTTON"||!io)return;volante(em);sb.rpc("tombola_reazione",{p_id:io.id,p_segreto:io.segreto,p_emoji:em})};
-  $("gEsci").onclick=()=>{if(confirm("Uscire dalla stanza? Perderai la tua cartella.")){localStorage.removeItem(CHIAVE_G);location.href=BASE+"?stanza="+(io?io.codice:"")}};
+  $("gEsci").onclick=()=>{if(confirm("Uscire dalla stanza? Perderai le tue cartelle.")){localStorage.removeItem(CHIAVE_G);location.href=BASE+"?stanza="+(io?io.codice:"")}};
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&io)caricaGiocatore()});
   if(!sb){mostraEntra("Serve internet per giocare col telefono.");return}
   if(io)caricaGiocatore();else mostraEntra();
@@ -1060,17 +1074,19 @@ async function entra(){
   }
   io={id:data.id,segreto:data.segreto,codice:data.codice};
   localStorage.setItem(CHIAVE_G,JSON.stringify(io));
+  const quante=+$("jQuante").value||1;
+  for(let i=1;i<quante;i++)await sb.rpc("tombola_cartella_aggiungi",{p_id:io.id,p_segreto:io.segreto});
   history.replaceState(null,"",BASE+"?stanza="+io.codice);
   caricaGiocatore();
 }
 async function caricaGiocatore(){
   const [g,s]=await Promise.all([
-    sb.from("tombola_giocatori").select("id,nome,cartella,segnati,punti").eq("id",io.id).maybeSingle(),
+    sb.from("tombola_giocatori").select("id,nome,cartella,altre,segnati,punti").eq("id",io.id).maybeSingle(),
     sb.from("tombola_stanze").select("estratti,vinti,gioco,stato,premi").eq("codice",io.codice).maybeSingle()
   ]);
   if(g.error||s.error){toast("Problema di connessione…");return}
   if(!g.data||!s.data){localStorage.removeItem(CHIAVE_G);const c=io.codice;io=null;$("jCodice").value=s.data?c:"";return mostraEntra(s.data?"Sei stato tolto dalla stanza: rientra col tuo nome.":"La stanza è stata chiusa.")}
-  io.nome=g.data.nome;io.cartella=g.data.cartella;io.punti=g.data.punti;segnati=new Set(g.data.segnati);stanza=s.data;
+  io.nome=g.data.nome;io.cartella=g.data.cartella;io.altre=g.data.altre||[];io.punti=g.data.punti;segnati=new Set(g.data.segnati);stanza=s.data;
   $("gEntra").style.display="none";$("gGioco").style.display="block";
   $("gChi").innerHTML="Stanza <b>"+esc(io.codice)+"</b> · "+esc(io.nome);
   renderGiocatore();
@@ -1082,7 +1098,7 @@ async function caricaGiocatore(){
         if((stanza.estratti.length>prima||nuovaDomanda)&&navigator.vibrate)navigator.vibrate(80);
         renderGiocatore(stanza.estratti.length>prima);
       })
-      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"tombola_giocatori",filter:"id=eq."+io.id},pl=>{segnati=new Set(pl.new.segnati);io.punti=pl.new.punti;renderGiocatore()})
+      .on("postgres_changes",{event:"UPDATE",schema:"public",table:"tombola_giocatori",filter:"id=eq."+io.id},pl=>{segnati=new Set(pl.new.segnati);io.punti=pl.new.punti;if(pl.new.altre)io.altre=pl.new.altre;renderGiocatore()})
       .on("postgres_changes",{event:"DELETE",schema:"public",table:"tombola_giocatori"},pl=>{if(pl.old.id===io.id)caricaGiocatore()})
       .on("postgres_changes",{event:"INSERT",schema:"public",table:"tombola_eventi",filter:"codice=eq."+io.codice},pl=>eventoGiocatore(pl.new))
       .subscribe();
@@ -1097,20 +1113,31 @@ function renderGiocatore(nuovo){
   if(ult){p.textContent=ult;p.classList.remove("vuota");$("gSmorfia").textContent=SMORFIA[ult-1];if(nuovo){p.style.animation="none";p.offsetHeight;p.style.animation="pop .5s"}}
   else{p.textContent="?";p.classList.add("vuota");$("gSmorfia").textContent="Aspetta il primo numero…"}
   $("gUltimi").innerHTML=e.slice(-6,-1).reverse().map(n=>"<span>"+n+"</span>").join("");
-  $("gCartella").innerHTML=tabellaCartella(io.cartella,segnati);
-  const pr=perRiga(io.cartella,[...segnati],e);
-  $("gConta").innerHTML=pr.map((n,i)=>"<span>Riga "+(i+1)+": <b>"+n+"</b>/5</span>").join("")+"<span>Tot: <b>"+pr.reduce((a,b)=>a+b,0)+"</b>/15</span>";
+  const cs=cartelleDi(io);
+  $("gCartella").innerHTML=cs.map((c,k)=>{
+    const su=segnatiSu(segnati,k),pr=perRiga(c,su,e);
+    return '<div class="cartella" data-k="'+k+'">'+(cs.length>1?'<div class="testa">Cartella '+(k+1)+"</div>":"")+tabellaCartella(c,new Set(su))+
+      '<div class="righe-conta">'+pr.map((n,i)=>"<span>Riga "+(i+1)+": <b>"+n+"</b>/5</span>").join("")+"<span>Tot: <b>"+pr.reduce((a,b)=>a+b,0)+"</b>/15</span></div></div>";
+  }).join("");
+  $("gPiu").innerHTML=e.length?"":(cs.length<MAX_CARTELLE?'<button data-a="piu">➕ Un\'altra cartella</button>':"")+(cs.length>1?'<button data-a="meno">➖ Togline una</button>':"");
   const pros=prossimoDa(stanza.vinti,stanza.premi);const b=$("gGrida");
   if(!b.classList.contains("conferma")){b.textContent=pros?"GRIDA "+pros[1].toUpperCase()+"!":"Partita finita 🎉";b.disabled=!pros}
 }
 async function tocca(ev){
   const td=ev.target.closest("td");const n=td&&+td.dataset.n;if(!n)return;
-  const on=!segnati.has(n);
+  const k=+(td.closest("[data-k]")||{dataset:{k:0}}).dataset.k,cod=k*100+n;
+  const on=!segnati.has(cod);
   if(on&&!stanza.estratti.includes(n)){td.classList.remove("no");td.offsetWidth;td.classList.add("no");toast("Il "+n+" non è ancora uscito!",2000);return}
-  on?segnati.add(n):segnati.delete(n);renderGiocatore();
+  on?segnati.add(cod):segnati.delete(cod);renderGiocatore();
   if(navigator.vibrate)navigator.vibrate(20);
-  const {data,error}=await sb.rpc("tombola_segna",{p_id:io.id,p_segreto:io.segreto,p_numero:n,p_on:on});
-  if(error||data!=="ok"){on?segnati.delete(n):segnati.add(n);renderGiocatore();toast(error?"Problema di connessione":"Il "+n+" non è ancora uscito!",2000)}
+  const {data,error}=await sb.rpc("tombola_segna",{p_id:io.id,p_segreto:io.segreto,p_numero:cod,p_on:on});
+  if(error||data!=="ok"){on?segnati.delete(cod):segnati.add(cod);renderGiocatore();toast(error?"Problema di connessione":"Il "+n+" non è ancora uscito!",2000)}
+}
+async function cambiaCartelle(a){
+  const b=$("gPiu");b.querySelectorAll("button").forEach(x=>x.disabled=true);
+  const {error}=await sb.rpc(a==="piu"?"tombola_cartella_aggiungi":"tombola_cartella_togli",{p_id:io.id,p_segreto:io.segreto});
+  if(error)toast((error.message||"").includes("partita_iniziata")?"La partita è già iniziata: le cartelle non si cambiano più":"Problema di connessione",3000);
+  await caricaGiocatore();
 }
 async function grida(){
   const b=$("gGrida");const pros=prossimoDa(stanza.vinti,stanza.premi);if(!pros)return;
