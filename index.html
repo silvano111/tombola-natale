@@ -1027,7 +1027,9 @@ function renderQuiz(full){
         if(p&&RACCOLTE[p.raccolta])cambiaRaccolta(p.raccolta);
         let n=0;
         for(const d of lista){
-          if(!d||!Array.isArray(d.imgs)||d.imgs.length!==4||S.quiz.domande.some(x=>x.t===d.t))continue;
+          if(!d||!Array.isArray(d.imgs)||d.imgs.length!==4)continue;
+          const vecchia=S.quiz.domande.findIndex(x=>x.tipo==="foto"&&x.t===d.t);
+          if(vecchia>=0){S.quiz.domande[vecchia].imgs.forEach(id=>IDB.del&&IDB.del(id));S.quiz.domande.splice(vecchia,1)}
           const blobs=await Promise.all(d.imgs.map(async u=>riduci(await (await fetch(u)).blob())));
           const base="f"+Date.now()+"_"+n+"_";const ids=blobs.map((_,k)=>base+k);
           await Promise.all(blobs.map((bl,k)=>IDB.put(ids[k],bl)));
