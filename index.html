@@ -789,7 +789,6 @@ function applicaStato(nuovo){
   if(st.turno!==prima.turno)RISP.clear();
   if(ST.gioco==="quiz"&&st.fase==="risultato"&&!(prima.fase==="risultato"&&prima.turno===st.turno)){
     clearInterval(timerQ);
-    if(st.risposte&&st.corretta!=null)parla("La risposta giusta è: "+st.risposte[+st.corretta]);
   }
 }
 async function ricaricaRisposte(){
@@ -868,7 +867,6 @@ async function quizDomanda(i){
   if(!st)return;
   S.quiz.run.t0=Date.now();salva();
   renderQuiz(true);avviaTimerQuiz();
-  parla(d.t);
 }
 function restoQuiz(){
   const st=ST.stato;const t0=(S.quiz.run&&S.quiz.run.turno===st.turno&&S.quiz.run.t0)||st.inizio||Date.now();
