@@ -109,6 +109,7 @@ body.giocatore #v-giocatore{display:block}
 #gCartella td.vuota{cursor:default}
 #gCartella .cartella{margin-top:10px}
 #gCartella .cartella .testa{margin-bottom:4px;font-size:15px}
+#gCartella .cambia{margin-left:auto;padding:6px 12px;font-size:14px;border-radius:999px;border:0;background:var(--verde);color:#fff;font-family:inherit;cursor:pointer}
 .piu-cartelle{display:flex;gap:8px;justify-content:center;margin:10px 0}
 .piu-cartelle:empty{display:none}
 .quante{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px}
@@ -1332,14 +1333,16 @@ function renderGiocatore(nuovo){
   const cs=cartelleDi(io);
   $("gCartella").innerHTML=cs.map((c,k)=>{
     const su=segnatiSu(segnati,k),pr=perRiga(c,su,e);
-    return '<div class="cartella" data-k="'+k+'">'+(cs.length>1?'<div class="testa">Cartella '+(k+1)+"</div>":"")+tabellaCartella(c,new Set(su))+
+    const testa=cs.length>1?"Cartella "+(k+1):"";
+    return '<div class="cartella" data-k="'+k+'">'+(testa||!e.length?'<div class="testa">'+testa+(e.length?"":' <button class="cambia" data-cambia="'+k+'">🔄 Cambia cartella</button>')+"</div>":"")+tabellaCartella(c,new Set(su))+
       '<div class="righe-conta">'+pr.map((n,i)=>"<span>Riga "+(i+1)+": <b>"+n+"</b>/5</span>").join("")+"<span>Tot: <b>"+pr.reduce((a,b)=>a+b,0)+"</b>/15</span></div></div>";
   }).join("");
-  $("gPiu").innerHTML=e.length?"":(cs.length<MAX_CARTELLE?'<button data-a="piu">➕ Un\'altra cartella</button>':"")+(cs.length>1?'<button data-a="meno">➖ Togline una</button>':"");
+  $("gPiu").innerHTML=e.length?"":'<p class="nota" style="margin:0">Non ti piace una cartella? Tocca 🔄 per cambiarla, finché non esce il primo numero.</p>';
   const pros=prossimoDa(stanza.vinti,stanza.premi);const b=$("gGrida");
   if(!b.classList.contains("conferma")){b.textContent=pros?"GRIDA "+pros[1].toUpperCase()+"!":"Partita finita 🎉";b.disabled=!pros}
 }
 async function tocca(ev){
+  const bc=ev.target.closest("[data-cambia]");if(bc)return cambiaCartella(+bc.dataset.cambia,bc);
   const td=ev.target.closest("td");const n=td&&+td.dataset.n;if(!n)return;
   const k=+(td.closest("[data-k]")||{dataset:{k:0}}).dataset.k,cod=k*100+n;
   const on=!segnati.has(cod);
@@ -1354,6 +1357,14 @@ async function tocca(ev){
   try{({data,error}=await sb.rpc("tombola_segna",{p_id:io.id,p_segreto:io.segreto,p_numero:cod,p_on:on}))}catch(e){error=e}
   if(tocchiPend.get(cod)===on)tocchiPend.delete(cod);
   if(error||data!=="ok"){if(!tocchiPend.has(cod)){on?segnati.delete(cod):segnati.add(cod)}renderGiocatore();toast(error?"Problema di connessione, tocca di nuovo":"Il "+n+" non è ancora uscito!",2000)}
+}
+async function cambiaCartella(k,b){
+  if(b.disabled)return;b.disabled=true;b.textContent="…";
+  let error=null;
+  try{({error}=await sb.rpc("tombola_cartella_cambia",{p_id:io.id,p_segreto:io.segreto,p_k:k}))}catch(e){error=e}
+  if(error)toast((error.message||"").includes("partita_iniziata")?"La partita è già iniziata: le cartelle non si cambiano più":"Problema di connessione, riprova",3000);
+  else if(navigator.vibrate)navigator.vibrate(30);
+  await caricaGiocatore();
 }
 async function cambiaCartelle(a){
   const b=$("gPiu");b.querySelectorAll("button").forEach(x=>x.disabled=true);
