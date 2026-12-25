@@ -929,9 +929,9 @@ function animaScoreboard(){
   setTimeout(()=>{
     document.querySelectorAll(".sb .barra").forEach(b=>b.style.width=b.dataset.a+"%");
     document.querySelectorAll(".sb b[data-a]").forEach(el=>{
-      const da=+el.dataset.da,a=+el.dataset.a,t0=performance.now();
-      const passo=t=>{const k=Math.min(1,(t-t0)/1400);el.textContent=Math.round(da+(a-da)*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(passo)};
-      requestAnimationFrame(passo);
+      const da=+el.dataset.da,a=+el.dataset.a,t0=Date.now();
+      const passo=()=>{const k=Math.min(1,(Date.now()-t0)/1400);el.textContent=Math.round(da+(a-da)*(1-Math.pow(1-k,3)));if(k<1)setTimeout(passo,30)};
+      passo();
     });
   },350);
 }
