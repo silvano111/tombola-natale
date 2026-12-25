@@ -745,12 +745,12 @@ function tutteNatale(){return [...DOMANDE_BASE,...DOMANDE_FOTO_NATALE].map(copia
 // prepara il quiz: tiene tutte le domande con foto e quelle di famiglia, riempie con domande di Natale fino a "max",
 // e mette le foto a distanza regolare (con 6 foto su 30: una ogni 5)
 const MAX_DOMANDE=30;
-// più quiz separati: quello attivo sta in S.quiz.domande, gli altri in S.quiz.altre
-const RACCOLTE={natale:"🎄 Natale",prova:"🧪 Prova"};
-function cambiaRaccolta(k){
-  const att=S.quiz.attiva||"natale";if(k===att||!RACCOLTE[k])return;
-  S.quiz.altre=S.quiz.altre||{};S.quiz.altre[att]=S.quiz.domande;
-  S.quiz.domande=S.quiz.altre[k]||[];delete S.quiz.altre[k];S.quiz.attiva=k;S.quiz.run=null;salva();
+// il quiz "Prova" non c'è più: rimette il quiz di Natale e cancella le foto della Prova
+if(S.quiz.attiva||S.quiz.altre){
+  const altre=S.quiz.altre||{};let prova=[];
+  if(S.quiz.attiva==="prova"){prova=S.quiz.domande||[];S.quiz.domande=altre.natale||null}else prova=altre.prova||[];
+  delete S.quiz.attiva;delete S.quiz.altre;S.quiz.run=null;salva();
+  setTimeout(()=>prova.forEach(d=>(d.imgs||[]).forEach(id=>IDB.del(id).catch(()=>{}))),0);
 }
 function prepara(lista,max){
   const foto=mescola(lista.filter(d=>d.tipo==="foto"));
@@ -972,9 +972,7 @@ function renderQuiz(full){
       (d.tipo==="foto"?'<div class="mini-foto">'+d.imgs.map((id,k)=>'<img data-foto="'+id+'" class="'+(k===0?"vera":"")+'" title="'+(k===0?"vera":"modificata")+'">').join("")+"</div>"
         :"<small>✅ "+esc(d.r[0])+" · ❌ "+d.r.slice(1).map(esc).join(" · ")+"</small>")+
       '</div><button data-del="'+i+'" title="Togli">✕</button></div>').join("");
-    const att=S.quiz.attiva||"natale";
-    box.innerHTML='<div class="q-due"><div class="pannello"><div class="riga-btn" style="margin:0 0 12px"><b style="align-self:center">Quiz:</b>'+
-      Object.entries(RACCOLTE).map(([k,n])=>'<button data-racc="'+k+'"'+(k===att?' class="oro"':"")+'>'+n+"</button>").join("")+"</div>"+
+    box.innerHTML='<div class="q-due"><div class="pannello">'+
       '<h2>Domande ('+S.quiz.domande.length+')</h2>'+
       '<div class="riga-btn" style="margin:0 0 10px"><button id="qMescola" class="oro">🔀 Prepara 30 domande</button><button id="qBase">↺ Domande di Natale</button><button id="qSoloMie">Togli quelle di Natale</button></div>'+
       '<div class="lista-dom">'+(lista||'<p class="nota">Nessuna domanda.</p>')+'</div>'+
@@ -992,7 +990,6 @@ function renderQuiz(full){
       '<p class="nota">🔀 <b>Prepara 30 domande</b>: tiene tutte le domande con foto e le vostre, aggiunge domande di Natale fino a 30 e mette le foto a distanza regolare. Premetelo dopo aver aggiunto le vostre foto. Foto di Natale: Wikimedia Commons, <a href="foto/natale/CREDITI.md" target="_blank" style="color:inherit">crediti</a>.</p></div></div>'+
       '<div class="pannello" id="qLato">'+htmlLato()+'</div></div>';
     caricaFoto(box);
-    box.querySelectorAll("[data-racc]").forEach(b=>b.onclick=()=>{cambiaRaccolta(b.dataset.racc);renderQuiz(true)});
     box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
       const [d]=S.quiz.domande.splice(+b.dataset.del,1);
       if(d&&d.tipo==="foto")d.imgs.forEach(id=>IDB.del(id));
@@ -1024,7 +1021,6 @@ function renderQuiz(full){
       const b=$("pPaccBtn");b.disabled=true;b.textContent="Importo le foto…";
       try{
         const p=JSON.parse(testo);const lista=(p&&p.domande)||[];
-        if(p&&RACCOLTE[p.raccolta])cambiaRaccolta(p.raccolta);
         let n=0;
         for(const d of lista){
           if(!d||!Array.isArray(d.imgs)||d.imgs.length!==4)continue;
