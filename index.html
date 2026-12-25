@@ -473,10 +473,12 @@ async function creaStanza(){
   await sb.rpc("tombola_imposta_premi",{p_codice:data.codice,p_segreto:data.segreto,p_premi:S.premi});
   await collegaHost();
 }
-function chiudiStanza(){
-  if(!confirm("Chiudere la stanza? I telefoni non riceveranno più i numeri."))return;
+async function chiudiStanza(){
+  if(!S.online||!confirm("Eliminare la stanza "+S.online.codice+"? Tutti i giocatori escono e la stanza sparisce. Non si può annullare."))return;
+  try{const {error}=await sb.rpc("tombola_elimina_stanza",{p_codice:S.online.codice,p_segreto:S.online.segreto});if(error)console.error(error)}catch(e){console.error(e)}
   if(canaleHost)sb.removeChannel(canaleHost);canaleHost=null;clearInterval(timerQ);
-  S.online=null;S.estratti=[];S.vinti={};S.quiz.run=null;ST={gioco:"tombola",stato:{}};G.clear();salva();render();
+  S.online=null;S.estratti=[];S.vinti={};S.quiz.run=null;ST={gioco:"tombola",stato:{}};G.clear();salva();render();renderBarra();
+  if(typeof renderQuiz==="function")renderQuiz(true);toast("Stanza eliminata");
 }
 async function ricaricaStanza(){
   if(!S.online)return;
@@ -538,7 +540,7 @@ function renderStanza(){
     $("btnCrea").onclick=creaStanza;return;
   }
   const link=BASE+"?stanza="+S.online.codice;
-  p.innerHTML='<h2>Stanza</h2><div class="codice">'+esc(S.online.codice)+'</div><div class="qr-piccolo" id="qrPic" title="Ingrandisci">'+qrSvg(link,3)+'</div><div class="link-stanza">Inquadra il QR o vai su<br><b>'+esc(link)+'</b></div><div class="riga-btn"><button id="btnQrGrande">QR grande</button><button id="btnChiudiStanza">Chiudi stanza</button></div>';
+  p.innerHTML='<h2>Stanza</h2><div class="codice">'+esc(S.online.codice)+'</div><div class="qr-piccolo" id="qrPic" title="Ingrandisci">'+qrSvg(link,3)+'</div><div class="link-stanza">Inquadra il QR o vai su<br><b>'+esc(link)+'</b></div><div class="riga-btn"><button id="btnQrGrande">QR grande</button><button id="btnChiudiStanza">🗑️ Elimina stanza</button></div>';
   const apri=()=>{$("mTitolo").textContent="Stanza "+S.online.codice;$("mQr").innerHTML=qrSvg(link,8);$("mLink").textContent=link;$("modale").classList.add("on")};
   $("qrPic").onclick=apri;$("btnQrGrande").onclick=apri;$("btnChiudiStanza").onclick=chiudiStanza;
 }
@@ -1134,8 +1136,8 @@ async function cambiaVista(v){
 function renderBarra(){
   const b=$("barra");
   if(!S.online){b.innerHTML="";return}
-  b.innerHTML='Stanza <b>'+esc(S.online.codice)+'</b> · 👥 '+G.size+' <button id="bQr" style="padding:5px 10px">QR</button>';
-  $("bQr").onclick=apriQr;
+  b.innerHTML='Stanza <b>'+esc(S.online.codice)+'</b> · 👥 '+G.size+' <button id="bQr" style="padding:5px 10px">QR</button> <button id="bElim" style="padding:5px 10px">🗑️ Elimina stanza</button>';
+  $("bQr").onclick=apriQr;$("bElim").onclick=chiudiStanza;
 }
 function apriQr(){
   const link=BASE+"?stanza="+S.online.codice;
