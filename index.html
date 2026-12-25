@@ -950,6 +950,7 @@ function htmlClassifica(guadagni,max){
 }
 function renderQuiz(full){
   const box=$("quizBox");
+  if(!(ST.stato&&ST.stato.fase==="risultato"&&qVista.cl))delete box.dataset.sb;
   if(!S.online){
     box.innerHTML='<div class="pannello" style="text-align:center;max-width:560px;margin:30px auto"><h2>Quiz di Natale</h2><p>Per il quiz ognuno risponde dal suo telefono: prima crea una stanza.</p><button class="oro" id="qCrea" style="font-size:18px;padding:12px 20px">📱 Crea una stanza</button></div>';
     $("qCrea").onclick=async()=>{await creaStanza();if(S.online){await impostaGioco("quiz",{fase:"attesa"});renderQuiz(true)}};
@@ -1035,6 +1036,9 @@ function renderQuiz(full){
   }
   if(fase==="risultato"&&qVista.turno===st.turno&&qVista.cl){
     const ultima=st.indice+1>=st.totale;
+    const firma=st.turno+":"+[...G.values()].map(g=>g.id+"="+g.punti).sort().join(",");
+    if(box.dataset.sb===firma&&$("qAvanti"))return;
+    box.dataset.sb=firma;
     box.innerHTML='<div class="q-testo">📊 Classifica</div>'+htmlScoreboard(st,5)+
       '<div class="riga-btn" style="margin-top:18px"><button class="primario" id="qAvanti" style="font-size:20px">'+(ultima?"🏆 Podio finale":"Prossima domanda ▶")+"</button></div>";
     $("qAvanti").onclick=()=>ultima?quizFine():quizDomanda(st.indice+1);
