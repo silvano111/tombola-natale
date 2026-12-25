@@ -975,7 +975,7 @@ function renderQuiz(full){
       '<input id="pT" value="Quale di queste foto NON è modificata con l\'IA?">'+
       '<div class="foto-in">'+["✅ Foto vera","🤖 Modificata 1","🤖 Modificata 2","🤖 Modificata 3"].map((l,k)=>'<label>'+l+'<input type="file" accept="image/*" id="pF'+k+'"><img id="pV'+k+'" alt=""></label>').join("")+"</div>"+
       '<select id="pD"><option value="difficile">Difficile</option><option value="media">Media</option><option value="facile">Facile</option></select>'+
-      '<button class="oro" id="pAggiungi">Aggiungi domanda con foto</button>'+
+      '<button class="oro" id="pAggiungi">Aggiungi domanda con foto</button> <button id="pPaccBtn">📦 Importa pacchetto di foto</button><input type="file" accept=".json,application/json" id="pPacc" hidden>'+
       '<p class="nota">Le foto restano solo su questo computer e si vedono solo sulla TV: sui telefoni compaiono i pulsanti Foto A, B, C, D. Durante il gioco l\'ordine delle foto viene mescolato.</p>'+
       '<p class="nota">🔀 <b>Prepara 30 domande</b>: tiene tutte le domande con foto e le vostre, aggiunge domande di Natale fino a 30 e mette le foto a distanza regolare. Premetelo dopo aver aggiunto le vostre foto. Foto di Natale: Wikimedia Commons, <a href="foto/natale/CREDITI.md" target="_blank" style="color:inherit">crediti</a>.</p></div></div>'+
       '<div class="pannello" id="qLato">'+htmlLato()+'</div></div>';
@@ -1001,6 +1001,23 @@ function renderQuiz(full){
         await Promise.all(blobs.map((bl,k)=>IDB.put(ids[k],bl)));
         S.quiz.domande.unshift({tipo:"foto",d:$("pD").value,t,imgs:ids});salva();renderQuiz(true);
       }catch(err){console.error(err);alert("Non riesco a salvare le foto: prova con immagini JPG o PNG.");b.disabled=false;b.textContent="Aggiungi domanda con foto"}
+    };
+    $("pPaccBtn").onclick=()=>$("pPacc").click();
+    $("pPacc").onchange=async e=>{
+      const f=e.target.files[0];if(!f)return;
+      const b=$("pPaccBtn");b.disabled=true;b.textContent="Importo le foto…";
+      try{
+        const p=JSON.parse(await f.text());const lista=(p&&p.domande)||[];
+        let n=0;
+        for(const d of lista){
+          if(!d||!Array.isArray(d.imgs)||d.imgs.length!==4)continue;
+          const blobs=await Promise.all(d.imgs.map(async u=>riduci(await (await fetch(u)).blob())));
+          const base="f"+Date.now()+"_"+n+"_";const ids=blobs.map((_,k)=>base+k);
+          await Promise.all(blobs.map((bl,k)=>IDB.put(ids[k],bl)));
+          S.quiz.domande.unshift({tipo:"foto",d:d.d||"difficile",t:d.t||"Quale di queste foto NON è modificata con l'IA?",imgs:ids});n++;
+        }
+        salva();renderQuiz(true);alert("Aggiunte "+n+" domande con foto.");
+      }catch(err){console.error(err);alert("Questo file non è un pacchetto di foto valido.");b.disabled=false;b.textContent="📦 Importa pacchetto di foto"}
     };
     $("qMescola").onclick=()=>{
       const nuove=prepara(S.quiz.domande,MAX_DOMANDE),tolte=S.quiz.domande.length-nuove.length;
