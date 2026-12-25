@@ -145,6 +145,8 @@ body.giocatore #v-giocatore{display:block}
 .q-grid.foto{gap:12px}
 .q-foto{position:relative;border-radius:14px;padding:6px;overflow:hidden;transition:opacity .5s}
 .q-foto img{display:block;width:100%;height:min(25vh,340px);object-fit:contain;background:#000;border-radius:10px}
+.q-grid.foto.verticali{grid-template-columns:repeat(4,1fr)}
+.q-grid.foto.verticali .q-foto img{height:min(62vh,900px)}
 .q-foto .et{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 2px;font-size:clamp(18px,2vw,26px);font-weight:700;color:#fff}
 .q-foto .badge{position:absolute;top:14px;left:14px;padding:6px 12px;border-radius:20px;background:rgba(0,0,0,.75);font-weight:700;font-size:18px}
 .q-foto.ia{opacity:.45}.q-foto.giusta{outline:6px solid #fff}
@@ -850,7 +852,7 @@ function htmlFoto(st,risultato){
       badge='<span class="badge">'+(ok?(ia?"✅ VERA":"✅ GIUSTA"):(ia?"🤖 IA":"❌"))+"</span>";
       num='<span class="num">'+((st.conteggi||{})[k]||0)+"</span>";
     }
-    return '<div class="'+cls+'"><img data-foto="'+(ids[k]||"")+'" alt="Foto '+LETTERE[k]+'">'+badge+'<div class="et"><span>'+SIMBOLI[k]+" Foto "+LETTERE[k]+"</span>"+num+"</div></div>";
+    return '<div class="'+cls+'"><img onload="if(this.naturalHeight>this.naturalWidth*1.1)this.closest(\'.q-grid\').classList.add(\'verticali\')" data-foto="'+(ids[k]||"")+'" alt="Foto '+LETTERE[k]+'">'+badge+'<div class="et"><span>'+SIMBOLI[k]+" Foto "+LETTERE[k]+"</span>"+num+"</div></div>";
   }).join("")+"</div>";
 }
 
