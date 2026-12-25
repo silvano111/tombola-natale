@@ -225,6 +225,7 @@ body.giocatore #v-giocatore{display:block}
     <button class="tab attiva" data-vista="gioco">🎱 Tombola</button>
     <button class="tab" data-vista="quiz">❓ Quiz</button>
     <button class="tab" data-vista="cartelle">Cartelle di carta</button>
+    <button id="bMusica" class="tab" title="Musica di Natale di sottofondo">🎵 Musica</button>
   </nav>
 </header>
 <main>
@@ -363,6 +364,47 @@ function parla(t){
   if(!S.voce||!("speechSynthesis" in window))return;
   const u=new SpeechSynthesisUtterance(t);u.lang="it-IT";if(vocIt)u.voice=vocIt;u.rate=.95;speechSynthesis.speak(u);
 }
+/* musica di Natale di sottofondo: carillon suonato dal browser (melodie tradizionali, libere da diritti) */
+const Musica=(()=>{
+  const BRANI=[
+    {bpm:132,n:"E5 1 E5 1 E5 2 E5 1 E5 1 E5 2 E5 1 G5 1 C5 1.5 D5 .5 E5 4 F5 1 F5 1 F5 1.5 F5 .5 F5 1 E5 1 E5 1 E5 .5 E5 .5 E5 1 D5 1 D5 1 E5 1 D5 2 G5 2 "+
+      "E5 1 E5 1 E5 2 E5 1 E5 1 E5 2 E5 1 G5 1 C5 1.5 D5 .5 E5 4 F5 1 F5 1 F5 1.5 F5 .5 F5 1 E5 1 E5 1 E5 .5 E5 .5 G5 1 G5 1 F5 1 D5 1 C5 4 - 2"},
+    {bpm:150,n:"G4 1 C5 1 C5 .5 D5 .5 C5 .5 B4 .5 A4 1 A4 1 A4 1 D5 1 D5 .5 E5 .5 D5 .5 C5 .5 B4 1 G4 1 G4 1 E5 1 E5 .5 F5 .5 E5 .5 D5 .5 C5 1 A4 1 G4 .5 G4 .5 A4 1 D5 1 B4 1 C5 3 - 2"},
+    {bpm:120,n:"G4 1.5 F4 .5 E4 1 D4 1 C4 1 D4 1 E4 1 C4 1 D4 .5 E4 .5 F4 .5 D4 .5 E4 1.5 D4 .5 C4 1 B3 1 C4 2 - 2 "+
+      "G4 1.5 F4 .5 E4 1 D4 1 C4 1 D4 1 E4 1 C4 1 D4 .5 E4 .5 F4 .5 D4 .5 E4 1.5 D4 .5 C4 1 B3 1 C4 2 - 2 "+
+      "D4 1.5 E4 .5 F4 1 D4 1 E4 1.5 F4 .5 G4 1 D4 1 E4 .5 F#4 .5 G4 1 A4 .5 B4 .5 C5 1 B4 1 A4 1 G4 2 - 2 "+
+      "G4 1.5 F4 .5 E4 1 D4 1 C4 1 D4 1 E4 1 C4 1 A4 .5 A4 .5 A4 .5 A4 .5 G4 1.5 F4 .5 E4 1 D4 1 C4 2 - 2"}
+  ];
+  const SEMI={C:0,"C#":1,D:2,"D#":3,E:4,F:5,"F#":6,G:7,"G#":8,A:9,"A#":10,B:11};
+  const freq=s=>{const m=s.match(/^([A-G]#?)(\d)$/);return 440*Math.pow(2,(SEMI[m[1]]+12*(+m[2]+1)-69)/12)};
+  const leggi=b=>{const p=b.n.trim().split(/\s+/),out=[];for(let i=0;i<p.length;i+=2)out.push([p[i],+p[i+1]]);return out};
+  let ctx=null,master=null,on=false,timer=null,brano=0,pos=0,tNext=0;
+  function nota(f,t,dur){
+    [[1,.6],[2,.18],[3,.07]].forEach(([h,v])=>{
+      const o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=f*h;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+Math.max(.6,dur*1.6));
+      o.connect(g);g.connect(master);o.start(t);o.stop(t+Math.max(.6,dur*1.6)+.05);
+    });
+  }
+  function giro(){
+    const voce="speechSynthesis" in window&&speechSynthesis.speaking;
+    master.gain.setTargetAtTime(voce?.03:.13,ctx.currentTime,.15); // si abbassa quando parla la voce
+    while(tNext<ctx.currentTime+1){
+      const b=BRANI[brano],ns=leggi(b),beat=60/b.bpm;
+      if(pos>=ns.length){brano=(brano+1)%BRANI.length;pos=0;continue}
+      const [n,d]=ns[pos++];if(n!=="-")nota(freq(n),tNext,d*beat);tNext+=d*beat;
+    }
+  }
+  function aggiornaBtn(){const b=document.getElementById("bMusica");if(b){b.classList.toggle("attiva",on);b.textContent=on?"🎵 Musica ON":"🎵 Musica"}}
+  function cambia(){
+    if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination)}
+    on=!on;
+    if(on){ctx.resume();tNext=ctx.currentTime+.1;giro();timer=setInterval(giro,200)}
+    else{clearInterval(timer);master.gain.setTargetAtTime(0,ctx.currentTime,.1);setTimeout(()=>{if(!on){ctx.suspend();master.gain.value=.13}},400)}
+    aggiornaBtn();
+  }
+  return {cambia,aggiornaBtn};
+})();
 
 /* =====================================================================
    TABELLONE (computer)
@@ -654,8 +696,9 @@ function avviaHost(){
   $("optVoce").onchange=e=>{S.voce=e.target.checked;salva()};
   $("optSmorfia").onchange=e=>{S.smorfia=e.target.checked;salva();render()};
   $("mChiudi").onclick=()=>$("modale").classList.remove("on");
-  document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
-    document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("attiva",x===b));
+  $("bMusica").onclick=()=>Musica.cambia();Musica.aggiornaBtn();
+  document.querySelectorAll(".tab[data-vista]").forEach(b=>b.onclick=()=>{
+    document.querySelectorAll(".tab[data-vista]").forEach(x=>x.classList.toggle("attiva",x===b));
     document.querySelectorAll(".vista").forEach(v=>v.classList.toggle("attiva",v.id==="v-"+b.dataset.vista));
     cambiaVista(b.dataset.vista);
   });
@@ -776,6 +819,49 @@ if(!S.quiz.natFoto1){
 }
 // una volta sola: porta subito il quiz a 30 domande con le foto distribuite
 if(!S.quiz.prep30){S.quiz.domande=prepara(S.quiz.domande,MAX_DOMANDE);S.quiz.prep30=1}
+// secondo quiz: Natale + cultura generale (si sceglie in alto nella pagina del quiz)
+const DOMANDE_MISTO=[
+  M("Quale di queste è una delle renne di Babbo Natale?","Comet","Sparky","Snowball","Twinkle"),
+  M("Chi interpreta il Grinch nel film del 2000?","Jim Carrey","Robin Williams","Eddie Murphy","Adam Sandler"),
+  M("In «Mamma, ho perso l'aereo 2», in quale città si perde Kevin?","New York","Chicago","Miami","Los Angeles"),
+  D("Nella canzone «The Twelve Days of Christmas», qual è il primo regalo?","Una pernice su un albero di pere","Due tortore","Cinque anelli d'oro","Tre galline francesi"),
+  M("In quale paese a Natale è tradizione mangiare il pollo fritto di KFC?","Giappone","Corea del Sud","Stati Uniti","Filippine"),
+  D("Che cos'è lo «Julbock», simbolo del Natale in Svezia?","Una capra di paglia","Un biscotto allo zenzero","Un elfo dispettoso","Una candela rossa"),
+  M("Quale dolce natalizio francese ha la forma di un tronco?","La bûche de Noël","Il kouglof","La galette des rois","Il clafoutis"),
+  D("In Catalogna, quale buffo personaggio si nasconde nel presepe?","Il caganer","Il pastore","Il fornaio","L'angelo"),
+  D("Quale paese regala ogni anno a Londra l'albero di Natale di Trafalgar Square?","Norvegia","Svezia","Finlandia","Canada"),
+  M("Chi ha composto «Il Messia», con il famoso «Alleluia»?","Händel","Bach","Mozart","Haydn"),
+  D("Quante settimane dura l'Avvento con il rito ambrosiano, a Milano?","6","4","5","3"),
+  D("Quale papa portò per la prima volta l'albero di Natale in Piazza San Pietro, nel 1982?","Giovanni Paolo II","Paolo VI","Giovanni XXIII","Benedetto XVI"),
+  M("Qual è la capitale dell'Australia?","Canberra","Sydney","Melbourne","Perth"),
+  D("Quanti sono i cantoni della Svizzera?","26","20","23","30"),
+  M("In che anno è caduto il Muro di Berlino?","1989","1991","1987","1985"),
+  M("Quale elemento chimico ha il simbolo «K»?","Il potassio","Il calcio","Il kripton","Il carbonio"),
+  D("Quante ossa ha il corpo di una persona adulta?","206","186","226","212"),
+  M("Qual è il pianeta più grande del sistema solare?","Giove","Saturno","Nettuno","Urano"),
+  D("Su quale ramo del lago di Como inizia «I Promessi Sposi»?","Quello di Lecco","Quello di Como","Quello di Colico","Quello di Bellagio"),
+  M("Qual è lo Stato più piccolo del mondo?","Città del Vaticano","Principato di Monaco","San Marino","Liechtenstein"),
+  M("Chi ha scoperto la penicillina?","Alexander Fleming","Louis Pasteur","Robert Koch","Marie Curie"),
+  D("Qual è la capitale del Canada?","Ottawa","Toronto","Montréal","Vancouver"),
+  M("Quale nazionale ha vinto più Mondiali di calcio?","Brasile","Italia","Germania","Argentina"),
+  M("Chi ha composto «Le quattro stagioni»?","Antonio Vivaldi","Giuseppe Verdi","Gioachino Rossini","Giacomo Puccini"),
+  D("In che anno, con un referendum, l'Italia è diventata una Repubblica?","1946","1948","1945","1950"),
+  D("Qual è il gas più abbondante nell'aria che respiriamo?","L'azoto","L'ossigeno","L'anidride carbonica","L'argon"),
+  M("Chi ha dipinto «Notte stellata»?","Vincent van Gogh","Claude Monet","Paul Gauguin","Paul Cézanne"),
+  M("In quale città si trova la Sagrada Família?","Barcellona","Madrid","Siviglia","Valencia"),
+  D("In che anno l'uomo è sbarcato per la prima volta sulla Luna?","1969","1965","1972","1959"),
+  D("Qual è l'oceano più grande della Terra?","Pacifico","Atlantico","Indiano","Artico")
+];
+const QUIZ_TIPI={natale:{nome:"🎄 Quiz di Natale",base:DOMANDE_BASE,tutte:()=>tutteNatale()},misto:{nome:"🌍 Natale e cultura generale",base:DOMANDE_MISTO,tutte:()=>DOMANDE_MISTO.map(copiaDom)}};
+if(!QUIZ_TIPI[S.quiz.qid])S.quiz.qid="natale";
+if(!S.quiz.salvati)S.quiz.salvati={};
+const baseQuiz=()=>QUIZ_TIPI[S.quiz.qid].base;
+function cambiaQuiz(id){
+  if(id===S.quiz.qid||!QUIZ_TIPI[id])return;
+  S.quiz.salvati[S.quiz.qid]=S.quiz.domande;
+  S.quiz.domande=S.quiz.salvati[id]||QUIZ_TIPI[id].tutte();delete S.quiz.salvati[id];
+  S.quiz.qid=id;S.quiz.run=null;salva();renderQuiz(true);
+}
 
 function vistaAttiva(){const v=document.querySelector(".vista.attiva");return v?v.id.slice(2):"gioco"}
 async function impostaGioco(gioco,stato,corretta){
@@ -972,9 +1058,11 @@ function renderQuiz(full){
       (d.tipo==="foto"?'<div class="mini-foto">'+d.imgs.map((id,k)=>'<img data-foto="'+id+'" class="'+(k===0?"vera":"")+'" title="'+(k===0?"vera":"modificata")+'">').join("")+"</div>"
         :"<small>✅ "+esc(d.r[0])+" · ❌ "+d.r.slice(1).map(esc).join(" · ")+"</small>")+
       '</div><button data-del="'+i+'" title="Togli">✕</button></div>').join("");
+    const nat=S.quiz.qid==="natale";
     box.innerHTML='<div class="q-due"><div class="pannello">'+
+      '<div class="riga-btn" style="margin:0 0 12px">'+Object.entries(QUIZ_TIPI).map(([id,q])=>'<button data-qid="'+id+'"'+(id===S.quiz.qid?' class="oro"':'')+'>'+q.nome+'</button>').join("")+'</div>'+
       '<h2>Domande ('+S.quiz.domande.length+')</h2>'+
-      '<div class="riga-btn" style="margin:0 0 10px"><button id="qMescola" class="oro">🔀 Prepara 30 domande</button><button id="qBase">↺ Domande di Natale</button><button id="qSoloMie">Togli quelle di Natale</button></div>'+
+      '<div class="riga-btn" style="margin:0 0 10px"><button id="qMescola" class="oro">🔀 Prepara 30 domande</button><button id="qBase">↺ '+(nat?"Domande di Natale":"Rimetti le domande del quiz")+'</button><button id="qSoloMie">'+(nat?"Togli quelle di Natale":"Togli quelle già pronte")+'</button></div>'+
       '<div class="lista-dom">'+(lista||'<p class="nota">Nessuna domanda.</p>')+'</div>'+
       '<h2 style="margin-top:16px">Aggiungi una domanda di famiglia</h2><div class="form-dom">'+
       '<input id="fT" placeholder="Domanda (es. In che anno si sono sposati i nonni?)">'+
@@ -990,14 +1078,15 @@ function renderQuiz(full){
       '<p class="nota">🔀 <b>Prepara 30 domande</b>: tiene tutte le domande con foto e le vostre, aggiunge domande di Natale fino a 30 e mette le foto a distanza regolare. Premetelo dopo aver aggiunto le vostre foto. Foto di Natale: Wikimedia Commons, <a href="foto/natale/CREDITI.md" target="_blank" style="color:inherit">crediti</a>.</p></div></div>'+
       '<div class="pannello" id="qLato">'+htmlLato()+'</div></div>';
     caricaFoto(box);
+    box.querySelectorAll("[data-qid]").forEach(b=>b.onclick=()=>cambiaQuiz(b.dataset.qid));
     box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
       const [d]=S.quiz.domande.splice(+b.dataset.del,1);
       if(d&&d.tipo==="foto")d.imgs.forEach(id=>IDB.del(id));
       salva();renderQuiz(true);
     });
     $("qSoloMie").onclick=()=>{
-      const mie=S.quiz.domande.filter(d=>!d.b&&!DOMANDE_BASE.some(b=>b.t===d.t));
-      if(!confirm("Togliere le domande di Natale e lasciare solo le tue "+mie.length+"? (Puoi rimetterle con «Domande di Natale».)"))return;
+      const mie=S.quiz.domande.filter(d=>!d.b&&!baseQuiz().some(b=>b.t===d.t));
+      if(!confirm("Togliere le domande già pronte e lasciare solo le tue "+mie.length+"? (Puoi rimetterle con il pulsante ↺.)"))return;
       S.quiz.domande=mie;salva();renderQuiz(true);
     };
     [0,1,2,3].forEach(k=>$("pF"+k).onchange=e=>{const f=e.target.files[0];$("pV"+k).src=f?URL.createObjectURL(f):""});
@@ -1041,9 +1130,9 @@ function renderQuiz(full){
       S.quiz.domande=nuove;salva();renderQuiz(true);
     };
     $("qBase").onclick=()=>{
-      const mie=S.quiz.domande.filter(d=>!d.b&&!DOMANDE_BASE.some(b=>b.t===d.t));
-      const natale=tutteNatale();
-      if(!confirm("Rimettere le "+natale.length+" domande di Natale? Le tue "+mie.length+" domande restano."))return;
+      const mie=S.quiz.domande.filter(d=>!d.b&&!baseQuiz().some(b=>b.t===d.t));
+      const natale=QUIZ_TIPI[S.quiz.qid].tutte();
+      if(!confirm("Rimettere le "+natale.length+" domande già pronte? Le tue "+mie.length+" domande restano."))return;
       S.quiz.domande=[...mie,...natale];salva();renderQuiz(true);
     };
     $("fAggiungi").onclick=()=>{
