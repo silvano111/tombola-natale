@@ -166,6 +166,23 @@ body.giocatore #v-giocatore{display:block}
 .podio div{background:var(--verde2);border-radius:12px 12px 0 0;width:190px;text-align:center;padding:14px 8px;font-size:20px}
 .podio .p1{height:230px;background:var(--oro);color:var(--verde)}.podio .p2{height:170px}.podio .p3{height:130px}
 .podio b{display:block;font:700 40px Georgia,serif}
+.podio div{transition:opacity .8s,transform .8s}
+.podio div.nascosto{opacity:0;transform:translateY(60px)}
+.podio .medaglia{font-size:54px;line-height:1}
+.podio .nome-p{font:700 26px Georgia,serif;margin:6px 0}
+.sb{list-style:none;padding:0;margin:0 auto;max-width:900px}
+.sb li{position:relative;display:flex;align-items:center;gap:14px;padding:14px 18px;margin:10px 0;border-radius:12px;background:rgba(255,255,255,.07);overflow:hidden;font-size:clamp(20px,2.4vw,30px);animation:entraSb .5s both}
+.sb li .barra{position:absolute;left:0;top:0;bottom:0;background:rgba(232,193,90,.22);transition:width 1.4s ease-out;z-index:0}
+.sb li>*:not(.barra){position:relative;z-index:1}
+.sb .pos{width:48px;font:700 1.2em Georgia,serif;color:var(--oro)}
+.sb .n{flex:1;font-weight:700}
+.sb .su{color:#9fe0a8;font-size:.7em}.sb .giu{color:#ff9c9c;font-size:.7em}
+.sb .piu{color:#9fe0a8;font-size:.75em}
+.sb .fuoco{font-size:.75em}
+.sb b{font-family:Georgia,serif;min-width:90px;text-align:right}
+.sb li.primo{background:rgba(232,193,90,.18);outline:2px solid var(--oro)}
+@keyframes entraSb{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+.veloce{text-align:center;font-size:clamp(20px,2.2vw,28px);margin:14px 0 0}
 .q-due{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;align-items:start}
 @media(max-width:900px){.q-due{grid-template-columns:1fr}}
 .dom{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px;background:rgba(255,255,255,.05);margin-bottom:8px}
@@ -871,10 +888,52 @@ async function ricaricaPunti(){
   renderQuiz(true);
 }
 async function quizFine(){
-  const st=await impostaGioco("quiz",{fase:"fine"});if(!st)return;
-  renderQuiz(true);
-  const cl=classificaOrdinata();
-  if(cl.length){festa("🏆 "+cl[0].nome+"!","vince il quiz con "+cl[0].punti+" punti",false,12000);parla("Ha vinto il quiz "+cl[0].nome+"!")}
+  const st=await impostaGioco("quiz",{fase:"fine",turno:ST.stato.turno});if(!st)return;
+  await ricaricaPunti();
+}
+// podio come a Kahoot: prima il terzo, poi il secondo, poi il primo
+let podio={turno:null,liv:0,timer:[]};
+function avviaPodio(turno,cl){
+  podio.timer.forEach(clearTimeout);podio={turno,liv:0,timer:[]};
+  const n=Math.min(3,cl.length);const tappe=[];
+  for(let i=n-1;i>=0;i--)tappe.push(i);
+  tappe.forEach((i,j)=>podio.timer.push(setTimeout(()=>{
+    podio.liv=3-i;
+    if(ST.stato.fase==="fine")renderQuiz(true);
+    const g=cl[i];
+    if(i===2)parla("Al terzo posto… "+g.nome+"!");
+    else if(i===1)parla("Al secondo posto… "+g.nome+"!");
+    else{parla("E il vincitore del quiz è… "+g.nome+"!");festa("🏆 "+g.nome+"!","vince il quiz con "+g.punti+" punti",false,12000)}
+  },1500+j*3500)));
+  if(!n)podio.liv=3;
+}
+let qVista={turno:null,cl:false},timerCl=null;
+function htmlScoreboard(st,max){
+  const g=st.guadagni||{},serie=st.serie||{},bonus=st.bonus||{};
+  const ora=classificaOrdinata();
+  const prima=[...ora].sort((a,b)=>((b.punti||0)-(g[b.id]||0))-((a.punti||0)-(g[a.id]||0)));
+  const pr=Object.fromEntries(prima.map((x,i)=>[x.id,i]));
+  const top=Math.max(1,...ora.map(x=>x.punti||0));
+  if(!ora.length)return '<p class="nota">Nessun giocatore nella stanza.</p>';
+  return '<ol class="sb">'+ora.slice(0,max).map((x,i)=>{
+    const d=pr[x.id]-i,p0=(x.punti||0)-(g[x.id]||0);
+    return '<li class="'+(i===0?"primo":"")+'" style="animation-delay:'+(i*.12)+'s"><div class="barra" data-da="'+(p0/top*100)+'" data-a="'+((x.punti||0)/top*100)+'" style="width:'+(p0/top*100)+'%"></div>'+
+      '<span class="pos">'+(i+1)+'°</span><span class="n">'+esc(x.nome)+"</span>"+
+      (d>0?'<span class="su">▲'+d+"</span>":d<0?'<span class="giu">▼'+(-d)+"</span>":"")+
+      (serie[x.id]>=2?'<span class="fuoco">🔥'+serie[x.id]+"</span>":"")+
+      (g[x.id]?'<span class="piu">+'+g[x.id]+(bonus[x.id]?" (bonus "+bonus[x.id]+")":"")+"</span>":"")+
+      '<b data-da="'+p0+'" data-a="'+(x.punti||0)+'">'+p0+"</b></li>";
+  }).join("")+"</ol>";
+}
+function animaScoreboard(){
+  setTimeout(()=>{
+    document.querySelectorAll(".sb .barra").forEach(b=>b.style.width=b.dataset.a+"%");
+    document.querySelectorAll(".sb b[data-a]").forEach(el=>{
+      const da=+el.dataset.da,a=+el.dataset.a,t0=performance.now();
+      const passo=t=>{const k=Math.min(1,(t-t0)/1400);el.textContent=Math.round(da+(a-da)*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(passo)};
+      requestAnimationFrame(passo);
+    });
+  },350);
 }
 async function quizRicomincia(){
   if(!confirm("Ricominciare il quiz? I punti di tutti tornano a zero."))return;
@@ -974,22 +1033,34 @@ function renderQuiz(full){
     if(!timerQ||full)avviaTimerQuiz();
     return;
   }
+  if(fase==="risultato"&&qVista.turno===st.turno&&qVista.cl){
+    const ultima=st.indice+1>=st.totale;
+    box.innerHTML='<div class="q-testo">📊 Classifica</div>'+htmlScoreboard(st,5)+
+      '<div class="riga-btn" style="margin-top:18px"><button class="primario" id="qAvanti" style="font-size:20px">'+(ultima?"🏆 Podio finale":"Prossima domanda ▶")+"</button></div>";
+    $("qAvanti").onclick=()=>ultima?quizFine():quizDomanda(st.indice+1);
+    animaScoreboard();
+    if(!qVista.detta){qVista.detta=true;const cl=classificaOrdinata();if(cl[0]&&cl[0].punti>0)parla("In testa c'è "+cl[0].nome+", con "+cl[0].punti+" punti")}
+    return;
+  }
   if(fase==="risultato"){
+    if(qVista.turno!==st.turno){qVista={turno:st.turno,cl:false};clearTimeout(timerCl);timerCl=setTimeout(()=>{if(ST.stato.turno===qVista.turno&&ST.stato.fase==="risultato"){qVista.cl=true;renderQuiz(true)}},7000)}
     const tot=Object.values(st.conteggi||{}).reduce((a,b)=>a+b,0)||1;
     const ultima=st.indice+1>=st.totale;
     box.innerHTML='<div class="q-info"><span>Domanda '+(st.indice+1)+" di "+st.totale+'</span></div><div class="q-testo">'+esc(st.testo)+"</div>"+
       (st.tipo==="foto"?htmlFoto(st,true):'<div class="q-grid">'+
       st.risposte.map((r,k)=>{const n=(st.conteggi||{})[k]||0;const ok=String(k)===st.corretta;return '<div class="q-risp c'+k+(ok?" giusta":" spenta")+'"><span class="sim">'+(ok?"✅":SIMBOLI[k])+"</span>"+esc(r)+'<span class="num">'+n+'</span><div class="bar" style="width:'+(n/tot*100)+'%"></div></div>'}).join("")+"</div>")+
-      '<div class="pannello" style="margin-top:18px"><h2>Classifica</h2>'+htmlClassifica(st.guadagni,8)+"</div>"+
-      '<div class="riga-btn"><button class="primario" id="qAvanti" style="font-size:20px">'+(ultima?"🏆 Classifica finale":"Prossima domanda ▶")+"</button></div>";
-    $("qAvanti").onclick=()=>ultima?quizFine():quizDomanda(st.indice+1);
+      (st.veloce?'<p class="veloce">⚡ Il più veloce: <b>'+esc(st.veloce.nome)+"</b> ("+(st.veloce.ms/1000).toFixed(1).replace(".",",")+" s)</p>":'<p class="veloce">Nessuno ha indovinato! 😱</p>')+
+      '<div class="riga-btn" style="margin-top:14px"><button class="primario" id="qAvanti" style="font-size:20px">📊 Classifica ▶</button></div>';
+    $("qAvanti").onclick=()=>{clearTimeout(timerCl);qVista.cl=true;renderQuiz(true)};
     caricaFoto(box);
     return;
   }
   if(fase==="fine"){
     const cl=classificaOrdinata();
-    const p=(i,c)=>cl[i]?'<div class="'+c+'"><b>'+(i+1)+'°</b>'+esc(cl[i].nome)+"<br>"+cl[i].punti+" punti</div>":"";
-    box.innerHTML='<div class="q-testo">🏆 Classifica finale</div><div class="podio">'+p(1,"p2")+p(0,"p1")+p(2,"p3")+'</div><div class="pannello">'+htmlClassifica()+'</div><div class="riga-btn"><button id="qRicomincia">↺ Ricomincia il quiz</button><button id="qTombola">🎱 Torna alla tombola</button></div>';
+    if(podio.turno!==st.turno)avviaPodio(st.turno,cl);
+    const med=["🥇","🥈","🥉"];
+    const p=(i,c)=>cl[i]?'<div class="'+c+(podio.liv>=3-i?"":" nascosto")+'"><div class="medaglia">'+med[i]+'</div><div class="nome-p">'+esc(cl[i].nome)+"</div>"+cl[i].punti+" punti</div>":"";
+    box.innerHTML='<div class="q-testo">'+(podio.liv>=3?"🏆 Classifica finale":"🥁 E il podio è…")+'</div><div class="podio">'+p(1,"p2")+p(0,"p1")+p(2,"p3")+'</div>'+(podio.liv>=3?'<div class="pannello">'+htmlClassifica()+"</div>":"")+'<div class="riga-btn"><button id="qRicomincia">↺ Ricomincia il quiz</button><button id="qTombola">🎱 Torna alla tombola</button></div>';
     $("qRicomincia").onclick=quizRicomincia;
     $("qTombola").onclick=()=>document.querySelector('.tab[data-vista="gioco"]').click();
   }
@@ -1011,7 +1082,7 @@ function htmlLato(){
     '<label>Secondi per rispondere <select id="qDurata">'+[15,20,30,45].map(s=>'<option'+(s===S.quiz.durata?" selected":"")+">"+s+"</option>").join("")+"</select></label>"+
     '<button class="primario" id="qInizia" style="margin-top:14px"'+(S.quiz.domande.length&&G.size?"":" disabled")+'>▶ Inizia il quiz</button>'+
     (haPunti?'<h2 style="margin-top:18px">Punti attuali</h2>'+htmlClassifica()+'<button id="qAzzera" style="margin-top:8px;width:100%">Azzera i punti</button>':"")+
-    '<p class="nota">Chi risponde giusto prende da 500 a 1000 punti: più è veloce, più punti.</p>';
+    '<p class="nota">Come a Kahoot: chi risponde giusto prende da 500 a 1000 punti, più è veloce più punti. Con più risposte giuste di fila c\'è un bonus serie 🔥 (+100 a risposta, fino a +500). Dopo ogni domanda compare la classifica; alla fine il podio con 3°, 2° e 1° posto.</p>';
 }
 function collegaLato(){
   $("qDurata").onchange=e=>{S.quiz.durata=+e.target.value;salva()};
@@ -1160,8 +1231,14 @@ let mia=JSON.parse(localStorage.getItem(CHIAVE_Q)||"null")||{};
 let tq={turno:null,t0:0},classificaTel=null,faseVista=null;
 function restoTel(){const st=stanza.stato;if(tq.turno!==st.turno)tq={turno:st.turno,t0:Date.now()};return Math.max(0,st.durata-(Date.now()-tq.t0)/1000)}
 async function aggiornaClassificaTel(){
-  const {data}=await sb.from("tombola_giocatori").select("id,punti").eq("codice",io.codice).order("punti",{ascending:false});
+  const {data}=await sb.from("tombola_giocatori").select("id,nome,punti").eq("codice",io.codice).order("punti",{ascending:false});
   if(data){classificaTel=data;renderQuizTel()}
+}
+let fineVista=null;
+function distaccoTel(){
+  if(!classificaTel)return "";const i=classificaTel.findIndex(x=>x.id===io.id);if(i<0)return "";
+  if(i===0)return classificaTel.length>1?"<p>👑 Sei in testa!</p>":"";
+  const su=classificaTel[i-1];return "<p>Ti mancano <b>"+(su.punti-(classificaTel[i].punti||0))+"</b> punti per superare "+esc(su.nome)+"</p>";
 }
 function posizioneTel(){if(!classificaTel)return "";const i=classificaTel.findIndex(x=>x.id===io.id);return i<0?"":(i+1)+"° su "+classificaTel.length}
 function renderQuizTel(){
@@ -1184,12 +1261,14 @@ function renderQuizTel(){
     const guad=(st.guadagni||{})[io.id];
     let titolo,testo;
     if(mio===null){titolo="⏱ Troppo lento!";testo="Non hai risposto in tempo."}
-    else if(mio===st.corretta){titolo="✅ Giusto!";testo="+"+(guad||0)+" punti"}
+    else if(mio===st.corretta){titolo="✅ Giusto!";testo="+"+(guad||0)+" punti"+((st.bonus||{})[io.id]?" (bonus serie +"+st.bonus[io.id]+")":"")+((st.serie||{})[io.id]>=2?"<br>🔥 "+st.serie[io.id]+" giuste di fila!":"")+(st.veloce&&st.veloce.id===io.id?"<br>⚡ Sei stato il più veloce!":"")}
     else{titolo="❌ Sbagliato";testo="Peccato!"}
-    box.innerHTML='<div class="esito"><div class="grande">'+titolo+"</div><p>"+testo+"</p><p>La risposta giusta era:<br><b>"+esc(giusta)+"</b></p><p>Hai <b>"+(io.punti||0)+"</b> punti"+(posizioneTel()?" · sei "+posizioneTel():"")+"</p></div>";
+    box.innerHTML='<div class="esito"><div class="grande">'+titolo+"</div><p>"+testo+"</p><p>La risposta giusta era:<br><b>"+esc(giusta)+"</b></p><p>Hai <b>"+(io.punti||0)+"</b> punti"+(posizioneTel()?" · sei "+posizioneTel():"")+"</p>"+distaccoTel()+"</div>";
     return;
   }
   if(fase==="fine"){
+    if(!fineVista||fineVista.turno!==st.turno){fineVista={turno:st.turno,t:Date.now()};setTimeout(renderQuizTel,9000)}
+    if(Date.now()-fineVista.t<8500){box.innerHTML='<div class="esito"><div class="grande">🥁</div><p>Guarda la TV: sta arrivando il podio!</p></div>';return}
     const pos=classificaTel?classificaTel.findIndex(x=>x.id===io.id)+1:0;
     box.innerHTML='<div class="esito"><div class="grande">'+(pos===1?"🏆 Hai vinto!":pos===2?"🥈 Secondo posto!":pos===3?"🥉 Terzo posto!":"🎄 Fine del quiz!")+"</div><p>Hai fatto <b>"+(io.punti||0)+"</b> punti"+(posizioneTel()?" · "+posizioneTel():"")+"</p></div>";
   }
